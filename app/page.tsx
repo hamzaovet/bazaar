@@ -792,25 +792,15 @@ export default function StorefrontPage() {
           <div className="absolute bottom-0 left-0 w-72 h-72 bg-[#00ff66]/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-center relative z-10">
-            {/* Right Column: Clean Brand Identity & Fast Search */}
-            <div className="lg:col-span-7 space-y-4 text-right">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#00ff66]/10 border border-[#00ff66]/30 text-[#00ff66] text-xs font-black">
-                <Flame size={14} />
-                <span>THE ROYAL STREETWEAR COLLECTION • 2026</span>
+            {/* Right Column: Monumental Brand Identity & Fast Search */}
+            <div className="lg:col-span-7 flex flex-col justify-center space-y-5 text-right">
+              {/* Grand Monumental Brand Centerpiece (Removed top pill & subtitle as requested) */}
+              <div className="relative py-2 sm:py-4 flex flex-col items-center justify-center">
+                <BrandLogo size="hero" animated={true} />
               </div>
-
-              {/* Glowing Store Signage Brand Logo */}
-              <div className="pt-1">
-                <BrandLogo size="xl" />
-              </div>
-
-              {/* Short & Punchy Subtitle - No Wall of Text */}
-              <p className="text-white/80 text-sm md:text-base font-semibold leading-relaxed">
-                أرقى خامات الأوفر سايز، الكارجو، الهوديز، والكاجوال بفرعي عباس العقاد وأول عباس بالقاهرة.
-              </p>
 
               {/* Search Input with Neon Accent */}
-              <div className="relative pt-2 max-w-xl">
+              <div className="relative pt-1 max-w-xl w-full mx-auto lg:mx-0">
                 <Search className="absolute right-3.5 top-5 text-[#00ff66]" size={18} />
                 <input
                   type="text"

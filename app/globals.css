@@ -18,6 +18,47 @@ body {
 }
 
 /* 🌟 Neon Brand Typography & Glowing Signage (مطابق ليافطة المحل الحقيقية) */
+@keyframes goldShine {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.gold-shimmer-hero {
+  background: linear-gradient(
+    90deg,
+    #ffb703 0%,
+    #fff3c4 25%,
+    #ffb703 50%,
+    #fb8500 75%,
+    #ffb703 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: goldShine 4s linear infinite;
+  filter: drop-shadow(0 0 16px rgba(255, 183, 3, 0.8))
+          drop-shadow(0 0 40px rgba(251, 133, 0, 0.45));
+}
+
+@keyframes neonAuraPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+
+.neon-aura-pulse {
+  animation: neonAuraPulse 3.5s ease-in-out infinite;
+}
+
 .neon-bazaar-text {
   color: #ffb703;
   font-family: system-ui, -apple-system, sans-serif;
