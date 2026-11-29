@@ -672,10 +672,16 @@ END:VCARD`;
                   <Apple size={15} />
                   <span>لهواتف آيفون (Safari):</span>
                 </div>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] text-white/70 pr-1">
-                  <li>افتح الموقع في متصفح Safari.</li>
-                  <li>اضغط على زر المشاركة (Share ⬆️).</li>
-                  <li>اختر <strong>"إضافة إلى الصفحة الرئيسية ➕"</strong>.</li>
+                <ol className="list-decimal list-inside space-y-1.5 text-[11px] text-white/80 pr-1">
+                  <li>افتح الموقع مباشرة في متصفح <strong>Safari</strong>.</li>
+                  <li>اضغط على زر المشاركة (أيقونة المربع وسهم لأعلى <strong className="text-amber-300">⬆️</strong>).</li>
+                  <li>
+                    <strong className="text-amber-300">اسحب القائمة البيضاء لأسفل (Scroll Down)</strong> وتجاهل صف التطبيقات الملونة.
+                  </li>
+                  <li>
+                    اضغط على خيار <strong className="text-emerald-400">"إضافة إلى الشاشة الرئيسية ➕"</strong> (Add to Home Screen).
+                  </li>
+                  <li>اضغط على <strong>"إضافة" (Add)</strong> أعلى اليسار وسيظهر التطبيق بأيقونة بازار فوراً.</li>
                 </ol>
               </div>
             </div>
