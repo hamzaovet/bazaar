@@ -234,8 +234,11 @@ export default function StorefrontPage() {
     }
   }, []);
 
-  // Filtered Products
+  // Filtered Products: Only display products with authentic photography
   const filteredProducts = products.filter((p) => {
+    const hasImage = Boolean(p.featuredImage || p.variants?.some((v) => v.image));
+    if (!hasImage) return false;
+
     const matchesCategory =
       selectedCategory === "all" || p.category?.slug === selectedCategory;
     const matchesSearch =
@@ -813,7 +816,7 @@ export default function StorefrontPage() {
 
               {/* Quick Filter Tags */}
               <div className="flex flex-wrap gap-2 pt-1">
-                {["بنطلون", "جينز", "كلاسيك", "سوفت", "جاكيت", "هودي", "بوكليت", "فيست", "ترينينج سوت", "شوز", "تيشرتات", "قمصان"].map((tag) => (
+                {["بنطلون", "جينز", "كلاسيك", "سوفت", "جاكيت", "هودي"].map((tag) => (
                   <button
                     key={tag}
                     onClick={() => setSearchQuery(tag)}
@@ -1116,21 +1119,32 @@ export default function StorefrontPage() {
                 : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
             }`}
           >
-            🔥 جميع التشكيلة ({products.length})
+            🔥 جميع التشكيلة ({products.filter((p) => p.featuredImage).length})
           </button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setSelectedCategory(c.slug)}
-              className={`whitespace-nowrap px-4 py-2 rounded-2xl text-xs font-bold transition-all border ${
-                selectedCategory === c.slug
-                  ? "bg-[#00ff66] text-black border-[#00ff66] shadow-md shadow-[#00ff66]/20 font-black"
-                  : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
-              }`}
-            >
-              {c.nameAr}
-            </button>
-          ))}
+          {categories
+            .filter((c) =>
+              products.some(
+                (p) => p.category?.slug === c.slug && p.featuredImage
+              )
+            )
+            .map((c) => {
+              const count = products.filter(
+                (p) => p.category?.slug === c.slug && p.featuredImage
+              ).length;
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => setSelectedCategory(c.slug)}
+                  className={`whitespace-nowrap px-4 py-2 rounded-2xl text-xs font-bold transition-all border ${
+                    selectedCategory === c.slug
+                      ? "bg-[#00ff66] text-black border-[#00ff66] shadow-md shadow-[#00ff66]/20 font-black"
+                      : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
+                  }`}
+                >
+                  {c.nameAr} ({count})
+                </button>
+              );
+            })}
         </div>
       </section>
 
