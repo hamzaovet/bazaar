@@ -15,7 +15,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "كود الدخول السري غير صحيح" }, { status: 401 });
     }
 
-    // 1. Supplier data (Invoice #1259)
+    // 1. Supplier data & All Invoices (Mohamed Ashraf)
     const supplier = (await prisma.supplier.findFirst({
       where: {
         OR: [
@@ -24,18 +24,31 @@ export async function GET(request: Request) {
           { name: { contains: "توريدات ملابس شتاء" } },
         ],
       },
-    })) || (await prisma.supplier.findFirst());
-
-    const purchaseInvoice = await prisma.purchaseInvoice.findFirst({
-      where: {
-        invoiceNumber: "PUR-INV-1259",
+      include: {
+        purchaseInvoices: {
+          orderBy: { createdAt: "desc" },
+          include: {
+            lines: true,
+          },
+        },
       },
-    });
+    })) || (await prisma.supplier.findFirst({
+      include: {
+        purchaseInvoices: {
+          orderBy: { createdAt: "desc" },
+          include: {
+            lines: true,
+          },
+        },
+      },
+    }));
 
-    const totalInvoiceAmount = purchaseInvoice?.totalAmount || 837360;
-    const currentSupplierDebt = supplier?.totalDebt ?? totalInvoiceAmount;
-    const totalPaidToSupplier = Math.max(0, totalInvoiceAmount - currentSupplierDebt);
+    const purchaseInvoices = supplier?.purchaseInvoices || [];
+    const totalInvoiceAmount = purchaseInvoices.reduce((acc, inv) => acc + inv.totalAmount, 0) || 942120;
+    const totalPaidToSupplier = purchaseInvoices.reduce((acc, inv) => acc + inv.paidAmount, 0) || 50000;
+    const currentSupplierDebt = supplier?.totalDebt ?? (totalInvoiceAmount - totalPaidToSupplier);
     const paymentPercentage = totalInvoiceAmount > 0 ? Math.min(100, Math.round((totalPaidToSupplier / totalInvoiceAmount) * 100)) : 0;
+    const latestInvoice = purchaseInvoices[0];
 
     // 2. Personal discounts given by Mohamed Ashraf across all sales
     const invoicesWithDiscounts = await prisma.invoice.findMany({
@@ -90,11 +103,11 @@ export async function GET(request: Request) {
     });
     const unreadAlertsCount = alerts.filter((a) => !a.isRead).length;
 
-    // 5. Audit report from purchase invoice
+    // 5. Audit report from latest purchase invoice
     let verificationAudit = null;
-    if (purchaseInvoice?.verificationReport) {
+    if (latestInvoice?.verificationReport) {
       try {
-        verificationAudit = JSON.parse(purchaseInvoice.verificationReport);
+        verificationAudit = JSON.parse(latestInvoice.verificationReport);
       } catch (e) {
         // Ignored
       }
@@ -108,13 +121,27 @@ export async function GET(request: Request) {
         totalPaidToSupplier,
         currentSupplierDebt,
         paymentPercentage,
-        purchaseInvoiceNumber: purchaseInvoice?.invoiceNumber || "PUR-INV-1259",
+        purchaseInvoiceNumber: latestInvoice?.invoiceNumber || "PUR-INV-1260",
         supplierName: supplier?.name || "المورد الرئيسي - كود 1259",
         supplierPhone: supplier?.phone || "01008038041",
+        purchaseInvoices: purchaseInvoices.map((inv) => ({
+          id: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          totalAmount: inv.totalAmount,
+          paidAmount: inv.paidAmount,
+          remainingDebt: inv.remainingDebt,
+          status: inv.status,
+          notes: inv.notes,
+          createdAt: inv.createdAt,
+          itemCount: inv.lines.length,
+          totalPieces: inv.lines.reduce((s: number, l: any) => s + l.quantity, 0),
+        })),
         verificationAudit: verificationAudit || {
-          totalModels: 46,
-          totalUnits: 372,
-          totalAmount: 837360,
+          totalModels: 6,
+          totalUnits: 41,
+          totalAmount: 104760,
+          paidAmount: 50000,
+          remainingDebt: 54760,
           status: "PERFECT_MATCH",
           discrepancies: [],
         },

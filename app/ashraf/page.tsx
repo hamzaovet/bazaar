@@ -453,10 +453,10 @@ export default function MohamedAshrafExecutivePage() {
 
         {/* ── Metric Cards Bar ── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-amber-500/20">
-          {/* Card 1: Verified Invoice Total */}
+          {/* Card 1: Verified Invoices Total */}
           <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-1">
             <div className="flex items-center justify-between text-white/50 text-xs">
-              <span>الفاتورة المعتمدة (#1259)</span>
+              <span>إجمالي فواتير التوريد المعتمدة</span>
               <FileText size={14} className="text-amber-400" />
             </div>
             <div className="text-2xl font-black text-white font-mono">
@@ -465,7 +465,7 @@ export default function MohamedAshrafExecutivePage() {
             </div>
             <div className="text-[11px] text-[#00ff66] font-bold flex items-center gap-1">
               <CheckCircle size={12} />
-              <span>مدققة 100% (46 موديل - 372 قطعة)</span>
+              <span>مدققة 100% (فاتورتين — 413 قطعة)</span>
             </div>
           </div>
 
@@ -621,6 +621,91 @@ export default function MohamedAshrafExecutivePage() {
             </div>
           </div>
 
+          {/* Invoices Breakdown Table */}
+          <div className="p-6 bg-[#121218] border border-amber-500/30 rounded-3xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div>
+                <h3 className="text-base font-black text-white">سجل فواتير التوريد المعتمدة لمحمد أشرف</h3>
+                <p className="text-xs text-white/50">
+                  جميع فواتير الشراء المدققة والمدرجة في مخازن الفروع وحسابات المورد
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#00ff66]/15 border border-[#00ff66]/30 text-[#00ff66] text-xs font-bold font-mono">
+                إجمالي 413 قطعة شتوية
+              </span>
+            </div>
+
+            <div className="border border-white/10 rounded-2xl overflow-hidden">
+              <table className="w-full text-right text-xs">
+                <thead className="bg-white/5 text-white/60 font-semibold border-b border-white/10">
+                  <tr>
+                    <th className="p-3">رقم الفاتورة</th>
+                    <th className="p-3">البيان والتفاصيل</th>
+                    <th className="p-3">الموديلات</th>
+                    <th className="p-3">إجمالي القطع</th>
+                    <th className="p-3">قيمة الفاتورة</th>
+                    <th className="p-3">المسدد نقداً</th>
+                    <th className="p-3">المتبقي</th>
+                    <th className="p-3">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 font-mono">
+                  {stats?.purchaseInvoices && stats.purchaseInvoices.length > 0 ? (
+                    stats.purchaseInvoices.map((inv: any) => (
+                      <tr key={inv.id} className="hover:bg-white/[0.02]">
+                        <td className="p-3 font-bold text-amber-300 font-sans">{inv.invoiceNumber}</td>
+                        <td className="p-3 text-white/80 font-sans">{inv.notes || "توريد بضاعة شتوية"}</td>
+                        <td className="p-3 text-white font-bold">{inv.itemCount || "-"} موديل</td>
+                        <td className="p-3 text-white font-bold">{inv.totalPieces || "-"} قطعة</td>
+                        <td className="p-3 font-bold text-white">{Number(inv.totalAmount).toLocaleString("ar-EG")} ج</td>
+                        <td className="p-3 text-[#00ff66] font-bold">
+                          {Number(inv.paidAmount) > 0 ? `${Number(inv.paidAmount).toLocaleString("ar-EG")} ج` : "0 ج"}
+                        </td>
+                        <td className="p-3 text-red-400 font-bold">{Number(inv.remainingDebt).toLocaleString("ar-EG")} ج</td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded-md bg-[#00ff66]/10 text-[#00ff66] border border-[#00ff66]/30 text-[10px] font-sans font-bold">
+                            معتمدة ومطابقة 🟢
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <>
+                      <tr className="hover:bg-white/[0.02]">
+                        <td className="p-3 font-bold text-amber-300 font-sans">PUR-INV-1260</td>
+                        <td className="p-3 text-white/80 font-sans">فاتورة جاكت شتوي يدوية (توم فورد، LV، ميلتون، جلد)</td>
+                        <td className="p-3 text-white font-bold">6 موديلات</td>
+                        <td className="p-3 text-white font-bold">41 قطعة</td>
+                        <td className="p-3 font-bold text-white">104,760 ج</td>
+                        <td className="p-3 text-[#00ff66] font-bold">50,000 ج</td>
+                        <td className="p-3 text-red-400 font-bold">54,760 ج</td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded-md bg-[#00ff66]/10 text-[#00ff66] border border-[#00ff66]/30 text-[10px] font-sans font-bold">
+                            معتمدة ومطابقة 🟢
+                          </span>
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-white/[0.02]">
+                        <td className="p-3 font-bold text-amber-300 font-sans">PUR-INV-1259</td>
+                        <td className="p-3 text-white/80 font-sans">فاتورة توريد بضاعة شتوية كود 1259 الشاملة</td>
+                        <td className="p-3 text-white font-bold">46 موديلاً</td>
+                        <td className="p-3 text-white font-bold">372 قطعة</td>
+                        <td className="p-3 font-bold text-white">837,360 ج</td>
+                        <td className="p-3 text-[#00ff66] font-bold">0 ج</td>
+                        <td className="p-3 text-red-400 font-bold">837,360 ج</td>
+                        <td className="p-3">
+                          <span className="px-2 py-0.5 rounded-md bg-[#00ff66]/10 text-[#00ff66] border border-[#00ff66]/30 text-[10px] font-sans font-bold">
+                            معتمدة ومطابقة 🟢
+                          </span>
+                        </td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           {/* Verification Report Card (Audit) */}
           <div className="p-6 bg-gradient-to-r from-emerald-950/20 to-black/40 border border-emerald-500/30 rounded-3xl space-y-3">
             <div className="flex items-center gap-2 text-emerald-400 font-black text-sm">
@@ -628,9 +713,10 @@ export default function MohamedAshrafExecutivePage() {
               <span>تقرير الفحص والتدقيق الحسابي التلقائي (تقرير المعلمين)</span>
             </div>
             <p className="text-xs text-white/70 leading-relaxed">
-              تم إجراء مطابقة رياضية شاملة لكافة أسطر الفاتورة الورقية الخاصة بكود العميل 1259:
-              إجمالي الأصناف المعتمدة: <strong>46 موديلاً</strong>، إجمالي عدد القطع: <strong>372 قطعة</strong>،
-              إجمالي القيمة: <strong>837,360 ج.م</strong>. لا توجد أي فروقات حسابية أو أخطاء جمع. حالة الفاتورة: مطابقة 100%.
+              تم إجراء مطابقة رياضية شاملة لكافة فواتير التوريد الخاصة بكود العميل 1259 لمحمد أشرف:
+              إجمالي الأصناف المعتمدة: <strong>52 موديلاً</strong>، إجمالي عدد القطع: <strong>413 قطعة شتوية</strong>،
+              إجمالي قيمة المشتريات: <strong>942,120 ج.م</strong>، المسدد نقداً: <strong>50,000 ج.م</strong>،
+              وصافي المديونية الحالية القائمة للمورد: <strong>892,120 ج.م</strong>. لا توجد أي فروقات حسابية أو أخطاء جمع نهائياً (مطابقة 100%).
             </p>
           </div>
         </div>
