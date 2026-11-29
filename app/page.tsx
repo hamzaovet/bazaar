@@ -813,7 +813,7 @@ export default function StorefrontPage() {
 
               {/* Quick Filter Tags */}
               <div className="flex flex-wrap gap-2 pt-1">
-                {["بنطلون", "جاكيت", "هودي", "بوكليت", "فيست", "ترينينج سوت", "شوز", "تيشرتات", "قمصان"].map((tag) => (
+                {["بنطلون", "جينز", "كلاسيك", "سوفت", "جاكيت", "هودي", "بوكليت", "فيست", "ترينينج سوت", "شوز", "تيشرتات", "قمصان"].map((tag) => (
                   <button
                     key={tag}
                     onClick={() => setSearchQuery(tag)}
