@@ -4,16 +4,18 @@ import { prisma } from "@/lib/prisma";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const lookupInvoice = searchParams.get("lookupInvoice");
+    const lookupInvoice = searchParams.get("lookupInvoice") || searchParams.get("search");
 
-    // Lookup original invoice by invoice number or phone for returns/exchanges
+    // Lookup original invoice by invoice number, phone, or customer name
     if (lookupInvoice) {
       const q = lookupInvoice.trim();
       const invoice = await prisma.invoice.findFirst({
         where: {
           OR: [
             { invoiceNumber: { equals: q, mode: "insensitive" } },
-            { customerPhone: q },
+            { invoiceNumber: { contains: q, mode: "insensitive" } },
+            { customerPhone: { contains: q } },
+            { customerName: { contains: q, mode: "insensitive" } },
           ],
         },
         include: {
@@ -34,7 +36,7 @@ export async function GET(request: Request) {
       });
 
       if (!invoice) {
-        return NextResponse.json({ error: "لم يتم العثور على أي فاتورة بهذا الرقم أو الهاتف" }, { status: 404 });
+        return NextResponse.json({ error: "لم يتم العثور على أي فاتورة مطابقة لرقم الفاتورة أو هاتف العميل" }, { status: 404 });
       }
 
       // Compute returned quantity per variant
@@ -58,7 +60,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ invoice: { ...invoice, lines: processedLines } });
     }
 
-    // Otherwise, return all return invoices
+    // Otherwise, return recent return invoices list
     const branchId = searchParams.get("branchId");
     const returns = await prisma.returnInvoice.findMany({
       where: branchId ? { branchId } : undefined,
@@ -100,7 +102,22 @@ export async function POST(request: Request) {
       lines, // array of { variantId, quantity, unitPrice }
     } = body;
 
-    if (!branchId) {
+    let targetBranchId = branchId;
+    if (!targetBranchId && originalInvoiceId) {
+      const orig = await prisma.invoice.findUnique({
+        where: { id: originalInvoiceId },
+        select: { branchId: true },
+      });
+      targetBranchId = orig?.branchId;
+    }
+    if (!targetBranchId) {
+      const firstBranch = await prisma.branch.findFirst({
+        where: { name: { contains: "عباس" } },
+      }) || await prisma.branch.findFirst();
+      targetBranchId = firstBranch?.id;
+    }
+
+    if (!targetBranchId) {
       return NextResponse.json({ error: "الفرع مطلوب لتسجيل المرتجع وإرجاع البضاعة لمخزونه" }, { status: 400 });
     }
 
@@ -115,7 +132,7 @@ export async function POST(request: Request) {
         returnNumber,
         originalInvoiceId: originalInvoiceId || null,
         customerId: customerId || null,
-        branchId,
+        branchId: targetBranchId,
         type,
         settlementType,
         refundAmount: parseFloat(refundAmount) || 0,
@@ -136,6 +153,7 @@ export async function POST(request: Request) {
         },
         customer: true,
         branch: true,
+        originalInvoice: true,
       },
     });
 
@@ -146,13 +164,13 @@ export async function POST(request: Request) {
         where: {
           variantId_branchId: {
             variantId: line.variantId,
-            branchId,
+            branchId: targetBranchId,
           },
         },
         update: { quantity: { increment: q } },
         create: {
           variantId: line.variantId,
-          branchId,
+          branchId: targetBranchId,
           quantity: q,
           alertLowQuantity: 2,
         },
@@ -187,6 +205,46 @@ export async function POST(request: Request) {
           status: type === "EXCHANGE" ? "EXCHANGED" : "RETURNED",
         },
       });
+    }
+
+    // 🔔 Notify Mohamed Ashraf via OwnerAlert
+    try {
+      const branchObj = returnInvoice.branch;
+      const typeLabel = type === "EXCHANGE" ? "استبدال مقاس / موديل" : "مرتجع مبيعات";
+      const settleLabel =
+        settlementType === "CASH_REFUND"
+          ? "رد نقدي كاش من الخزينة"
+          : settlementType === "DEBT_CREDIT"
+          ? "خصم من رصيد العميل"
+          : "رصيد استبدال مشتريات";
+
+      await prisma.ownerAlert.create({
+        data: {
+          type: type === "EXCHANGE" ? "EXCHANGE" : "RETURN",
+          title: `${type === "EXCHANGE" ? "🔄 إذن استبدال جديد" : "↩️ إذن مرتجع جديد"}: ${returnInvoice.refundAmount.toLocaleString("ar-EG")} ج.م (${branchObj?.name || "الفرع"})`,
+          message: `تم تسجيل إذن ${typeLabel} رقم #${returnNumber} بمبلغ ${returnInvoice.refundAmount.toLocaleString("ar-EG")} ج.م (${settleLabel}) للفاتورة الأصلية #${returnInvoice.originalInvoice?.invoiceNumber || "مباشر"}. السبب: ${reason || "رغبة العميل"}.`,
+          data: JSON.stringify({
+            returnId: returnInvoice.id,
+            returnNumber,
+            originalInvoiceNumber: returnInvoice.originalInvoice?.invoiceNumber,
+            refundAmount: returnInvoice.refundAmount,
+            settlementType,
+            type,
+            branchName: branchObj?.name,
+            reason,
+            items: returnInvoice.lines.map((l: any) => ({
+              name: l.variant?.product?.nameAr,
+              color: l.variant?.color,
+              size: l.variant?.size,
+              quantity: l.quantity,
+              unitPrice: l.unitPrice,
+              total: l.total,
+            })),
+          }),
+        },
+      });
+    } catch (alertErr) {
+      console.error("Owner alert create error:", alertErr);
     }
 
     return NextResponse.json({ success: true, returnInvoice });

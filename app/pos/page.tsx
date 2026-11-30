@@ -28,6 +28,7 @@ import {
   MessageCircle,
   FileText,
   Check,
+  RotateCcw,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import PrintThermalReceipt from "@/components/PrintThermalReceipt";
@@ -841,6 +842,16 @@ export default function POSPage() {
             <Receipt size={14} className="text-amber-400" />
             <span className="hidden md:inline">سجل الفواتير</span>
           </button>
+
+          {/* Returns & Exchanges Link */}
+          <a
+            href="/returns"
+            className="bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 hover:text-white p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+            title="تسجيل مردودات مبيعات أو استبدال مقاسات وموديلات"
+          >
+            <RotateCcw size={14} className="text-amber-400" />
+            <span className="hidden md:inline">المرتجعات والاستبدال</span>
+          </a>
 
           {/* Cashier User Info */}
           <div className="text-right hidden lg:block border-r border-white/10 pr-2.5 mr-0.5">
@@ -2035,22 +2046,33 @@ export default function POSPage() {
                             {!inv.paymentMethod && "كاش"}
                           </td>
                           <td className="p-3 text-center">
-                            <button
-                              onClick={() => {
-                                const currentBranch = branches.find((b) => b.id === inv.branchId) || inv.branch;
-                                setCompletedInvoice({
-                                  ...inv,
-                                  branch: currentBranch || inv.branch,
-                                  user: inv.cashierUser || inv.user || { name: "الكاشير" },
-                                  cashierUser: inv.cashierUser || inv.user || { name: "الكاشير" },
-                                });
-                                setShowInvoicesModal(false);
-                              }}
-                              className="bg-amber-500 hover:bg-amber-400 text-black px-2.5 py-1 rounded-lg font-sans font-bold text-[11px] flex items-center gap-1 mx-auto"
-                            >
-                              <Printer size={12} />
-                              معاينة وطباعة
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => {
+                                  const currentBranch = branches.find((b) => b.id === inv.branchId) || inv.branch;
+                                  setCompletedInvoice({
+                                    ...inv,
+                                    branch: currentBranch || inv.branch,
+                                    user: inv.cashierUser || inv.user || { name: "الكاشير" },
+                                    cashierUser: inv.cashierUser || inv.user || { name: "الكاشير" },
+                                  });
+                                  setShowInvoicesModal(false);
+                                }}
+                                className="bg-amber-500 hover:bg-amber-400 text-black px-2 py-1 rounded-lg font-sans font-bold text-[11px] flex items-center gap-1"
+                              >
+                                <Printer size={12} />
+                                طباعة
+                              </button>
+
+                              <a
+                                href={`/returns?invoiceNumber=${encodeURIComponent(inv.invoiceNumber)}`}
+                                className="bg-white/10 hover:bg-white/20 text-amber-300 hover:text-white px-2 py-1 rounded-lg font-sans font-bold text-[11px] flex items-center gap-1 transition-all"
+                                title="إرجاع أو استبدال صنف من هذه الفاتورة"
+                              >
+                                <RotateCcw size={12} />
+                                مرتجع / استبدال
+                              </a>
+                            </div>
                           </td>
                         </tr>
                       ))}

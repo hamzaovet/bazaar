@@ -34,6 +34,7 @@ import {
   MessageCircle,
   Share2,
   Eye,
+  RotateCcw,
 } from "lucide-react";
 import { useToast } from "@/components/Toast";
 import Link from "next/link";
@@ -729,6 +730,14 @@ export default function MohamedAshrafExecutivePage() {
               <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
               <span>تحديث</span>
             </button>
+            <Link
+              href="/returns"
+              className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-amber-300 hover:text-white transition-all text-xs font-bold flex items-center gap-1.5"
+              title="مردودات واستبدالات المبيعات"
+            >
+              <RotateCcw size={15} />
+              <span className="hidden sm:inline">المرتجعات</span>
+            </Link>
             <button
               onClick={() => setShowPaymentModal(true)}
               className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs shadow-lg shadow-amber-500/30 active:scale-95 transition-all flex items-center gap-2"
