@@ -38,6 +38,7 @@ import BrandLogo from "@/components/BrandLogo";
 import PrintableCard from "@/components/PrintableCard";
 import CardQRModal from "@/components/CardQRModal";
 import BookingDepositModal from "@/components/BookingDepositModal";
+import RoyalCollectionsSlider from "@/components/RoyalCollectionsSlider";
 import { useToast } from "@/components/Toast";
 import PwaInstallButton from "@/components/PwaInstallButton";
 
@@ -1085,39 +1086,8 @@ export default function StorefrontPage() {
             );
           })()}
 
-          {/* Featured Big Promo Banner */}
-          <a
-            href={settings?.offersBannerLinkHref || "#collection"}
-            className="block relative rounded-3xl overflow-hidden border border-[#ffb703]/30 hover:border-[#ffb703]/70 group transition-all duration-300 shadow-xl hover:shadow-[#ffb703]/20"
-          >
-            {/* Background Image */}
-            <div
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
-              style={{
-                backgroundImage: `url('${settings?.offersBannerImage || "/products/bazaar_jacket_68.jpg"}')`,
-              }}
-            />
-
-            {/* Gradient Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black via-black/80 to-transparent" />
-
-            {/* Content */}
-            <div className="relative z-10 p-6 md:p-8 flex flex-col justify-center items-start max-w-xl text-right">
-              <span className="inline-block text-[11px] font-black bg-[#ffb703] text-black px-3 py-1 rounded-full mb-2 shadow-md">
-                {settings?.offersBannerBadge || "الأكثر طلباً هذا الأسبوع ⚡"}
-              </span>
-              <h3 className="text-lg md:text-2xl font-black text-white leading-tight">
-                {settings?.offersBannerTitle || "طقم الأوفر سايز والكارجو التكتيكال"}
-              </h3>
-              <p className="text-xs md:text-sm text-white/70 mt-2 mb-4 leading-relaxed">
-                خامات شتوية ثقيلة معالجة ومستوردة تدوم لسنوات متوفرة الآن بفروعنا
-              </p>
-              <div className="inline-flex items-center gap-2 bg-[#00ff66] hover:bg-emerald-400 text-black font-black text-xs px-5 py-2.5 rounded-xl shadow-lg shadow-[#00ff66]/20 active:scale-95 transition-all">
-                <span>{settings?.offersBannerLinkText || "تصفح العرض في التشكيلة"}</span>
-                <ArrowRight size={14} className="rotate-180" />
-              </div>
-            </div>
-          </a>
+          {/* Featured 15 Royal Collections & Combos Auto-Slider */}
+          <RoyalCollectionsSlider />
         </section>
       )}
 
