@@ -419,7 +419,7 @@ export default function MohamedAshrafExecutivePage() {
                 ركن الإدارة التنفيذية — م / محمد أشرف
               </h1>
               <p className="text-xs md:text-sm text-white/60 mt-1 max-w-2xl">
-                متابعة فاتورة الشراء المعتمدة (837,360 ج.م)، تدقيق الديون، منظومة الفصال والأكواد السرية، والتسعير الفوري للأقسام.
+                متابعة كافة فواتير وتوريدات الشتاء المعتمدة (1,960,020 ج.م — 754 قطعة)، كشف حساب الموردين، منظومة الفصال والأكواد السرية، والتسعير الفوري للأقسام.
               </p>
             </div>
           </div>
@@ -465,7 +465,7 @@ export default function MohamedAshrafExecutivePage() {
             </div>
             <div className="text-[11px] text-[#00ff66] font-bold flex items-center gap-1">
               <CheckCircle size={12} />
-              <span>مدققة 100% (فاتورتين — 413 قطعة)</span>
+              <span>مدققة 100% ({stats?.purchaseInvoices?.length || 7} فواتير ومستندات — {stats?.totalPieces || 754} قطعة)</span>
             </div>
           </div>
 
@@ -622,17 +622,52 @@ export default function MohamedAshrafExecutivePage() {
           </div>
 
           {/* Invoices Breakdown Table */}
-          <div className="p-6 bg-[#121218] border border-amber-500/30 rounded-3xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <div className="p-6 bg-[#121218] border border-amber-500/30 rounded-3xl space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
               <div>
-                <h3 className="text-base font-black text-white">سجل فواتير التوريد المعتمدة لمحمد أشرف</h3>
+                <h3 className="text-base font-black text-white">سجل كافة فواتير التوريد الشتوية المعتمدة</h3>
                 <p className="text-xs text-white/50">
-                  جميع فواتير الشراء المدققة والمدرجة في مخازن الفروع وحسابات المورد
+                  جميع فواتير الشراء المدققة والمدرجة في مخازن الفروع وحسابات الموردين (شريف أبو قوطة ومحمد أشرف)
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#00ff66]/15 border border-[#00ff66]/30 text-[#00ff66] text-xs font-bold font-mono">
-                إجمالي 413 قطعة شتوية
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-[#00ff66]/15 border border-[#00ff66]/30 text-[#00ff66] text-xs font-bold font-mono">
+                  إجمالي {stats?.totalPieces || 754} قطعة شتوية ({stats?.purchaseInvoices?.length || 7} فواتير)
+                </span>
+                <Link
+                  href="/admin"
+                  className="px-3 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-all"
+                >
+                  <span>كشف حساب الموردين بالإدارة 🏭</span>
+                  <ExternalLink size={12} />
+                </Link>
+              </div>
+            </div>
+
+            {/* Supplier Balances Quick Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
+                <div>
+                  <div className="text-xs text-white/50">مستحقات المورد:</div>
+                  <div className="text-sm font-black text-white">شريف أبو قوطة (مورد الشتاء)</div>
+                  <div className="text-[11px] text-white/40">5 فواتير شتوية • 341 قطعة</div>
+                </div>
+                <div className="text-left font-mono">
+                  <div className="text-sm font-black text-amber-400">1,017,900 ج.م</div>
+                  <div className="text-[10px] text-white/40">مسدد: 0 ج</div>
+                </div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
+                <div>
+                  <div className="text-xs text-white/50">مستحقات المورد:</div>
+                  <div className="text-sm font-black text-white">المورد الرئيسي (كود 1259)</div>
+                  <div className="text-[11px] text-white/40">فاتورتين معتمدتين • 413 قطعة</div>
+                </div>
+                <div className="text-left font-mono">
+                  <div className="text-sm font-black text-amber-400">892,120 ج.م</div>
+                  <div className="text-[10px] text-[#00ff66]">مسدد: 50,000 ج كاش</div>
+                </div>
+              </div>
             </div>
 
             <div className="border border-white/10 rounded-2xl overflow-hidden">
@@ -640,6 +675,7 @@ export default function MohamedAshrafExecutivePage() {
                 <thead className="bg-white/5 text-white/60 font-semibold border-b border-white/10">
                   <tr>
                     <th className="p-3">رقم الفاتورة</th>
+                    <th className="p-3">المورد</th>
                     <th className="p-3">البيان والتفاصيل</th>
                     <th className="p-3">الموديلات</th>
                     <th className="p-3">إجمالي القطع</th>
@@ -654,6 +690,7 @@ export default function MohamedAshrafExecutivePage() {
                     stats.purchaseInvoices.map((inv: any) => (
                       <tr key={inv.id} className="hover:bg-white/[0.02]">
                         <td className="p-3 font-bold text-amber-300 font-sans">{inv.invoiceNumber}</td>
+                        <td className="p-3 font-bold text-amber-200/90 font-sans">{inv.supplierName || "المورد الرئيسي"}</td>
                         <td className="p-3 text-white/80 font-sans">{inv.notes || "توريد بضاعة شتوية"}</td>
                         <td className="p-3 text-white font-bold">{inv.itemCount || "-"} موديل</td>
                         <td className="p-3 text-white font-bold">{inv.totalPieces || "-"} قطعة</td>

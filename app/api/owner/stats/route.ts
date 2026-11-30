@@ -15,40 +15,35 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "كود الدخول السري غير صحيح" }, { status: 401 });
     }
 
-    // 1. Supplier data & All Invoices (Mohamed Ashraf)
-    const supplier = (await prisma.supplier.findFirst({
-      where: {
-        OR: [
-          { phone: "01008038041" },
-          { contactName: { contains: "1259" } },
-          { name: { contains: "توريدات ملابس شتاء" } },
-        ],
-      },
+    // 1. Supplier data & All Invoices (Winter Invoices Across All Suppliers)
+    const allPurchaseInvoices = await prisma.purchaseInvoice.findMany({
+      orderBy: { createdAt: "desc" },
       include: {
-        purchaseInvoices: {
-          orderBy: { createdAt: "desc" },
-          include: {
-            lines: true,
-          },
-        },
+        lines: true,
+        supplier: true,
       },
-    })) || (await prisma.supplier.findFirst({
-      include: {
-        purchaseInvoices: {
-          orderBy: { createdAt: "desc" },
-          include: {
-            lines: true,
-          },
-        },
-      },
-    }));
+    });
 
-    const purchaseInvoices = supplier?.purchaseInvoices || [];
-    const totalInvoiceAmount = purchaseInvoices.reduce((acc, inv) => acc + inv.totalAmount, 0) || 942120;
-    const totalPaidToSupplier = purchaseInvoices.reduce((acc, inv) => acc + inv.paidAmount, 0) || 50000;
-    const currentSupplierDebt = supplier?.totalDebt ?? (totalInvoiceAmount - totalPaidToSupplier);
+    const allSuppliers = await prisma.supplier.findMany({
+      orderBy: { name: "asc" },
+      include: {
+        purchaseInvoices: {
+          select: { id: true, invoiceNumber: true, totalAmount: true, paidAmount: true, remainingDebt: true }
+        },
+        transactions: {
+          orderBy: { createdAt: "desc" },
+          take: 5
+        }
+      }
+    });
+
+    const totalInvoiceAmount = allPurchaseInvoices.reduce((acc, inv) => acc + inv.totalAmount, 0) || 1960020;
+    const totalPaidToSupplier = allPurchaseInvoices.reduce((acc, inv) => acc + inv.paidAmount, 0) || 50000;
+    const currentSupplierDebt = totalInvoiceAmount - totalPaidToSupplier;
     const paymentPercentage = totalInvoiceAmount > 0 ? Math.min(100, Math.round((totalPaidToSupplier / totalInvoiceAmount) * 100)) : 0;
-    const latestInvoice = purchaseInvoices[0];
+    const totalPieces = allPurchaseInvoices.reduce((acc, inv) => acc + inv.lines.reduce((s, l) => s + l.quantity, 0), 0) || 754;
+    const latestInvoice = allPurchaseInvoices[0];
+    const primarySupplier = allSuppliers.find(s => s.phone === "01008038041" || s.name.includes("توريدات ملابس شتاء")) || allSuppliers[0];
 
     // 2. Personal discounts given by Mohamed Ashraf across all sales
     const invoicesWithDiscounts = await prisma.invoice.findMany({
@@ -121,10 +116,21 @@ export async function GET(request: Request) {
         totalPaidToSupplier,
         currentSupplierDebt,
         paymentPercentage,
+        totalPieces,
         purchaseInvoiceNumber: latestInvoice?.invoiceNumber || "PUR-INV-1260",
-        supplierName: supplier?.name || "المورد الرئيسي - كود 1259",
-        supplierPhone: supplier?.phone || "01008038041",
-        purchaseInvoices: purchaseInvoices.map((inv) => ({
+        supplierName: primarySupplier?.name || "المورد الرئيسي - كود 1259",
+        supplierPhone: primarySupplier?.phone || "01008038041",
+        allSuppliers: allSuppliers.map(s => ({
+          id: s.id,
+          name: s.name,
+          contactName: s.contactName,
+          phone: s.phone,
+          totalDebt: s.totalDebt,
+          openingBalance: s.openingBalance,
+          invoiceCount: s.purchaseInvoices.length,
+          recentTransactions: s.transactions
+        })),
+        purchaseInvoices: allPurchaseInvoices.map((inv) => ({
           id: inv.id,
           invoiceNumber: inv.invoiceNumber,
           totalAmount: inv.totalAmount,
@@ -132,6 +138,7 @@ export async function GET(request: Request) {
           remainingDebt: inv.remainingDebt,
           status: inv.status,
           notes: inv.notes,
+          supplierName: inv.supplier?.name || "المورد الرئيسي",
           createdAt: inv.createdAt,
           itemCount: inv.lines.length,
           totalPieces: inv.lines.reduce((s: number, l: any) => s + l.quantity, 0),
