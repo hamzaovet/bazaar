@@ -24,6 +24,7 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
     "سياسة الاستبدال والاسترجاع: 14 يوماً بأصل الفاتورة والتيكت بحالته الأصلية"
   );
   const [isGeneratingImage, setIsGeneratingImage] = useState<boolean>(false);
+  const [shareNotice, setShareNotice] = useState<string>("");
   const [targetPhone, setTargetPhone] = useState<string>(
     invoice.customer?.phone || invoice.customerPhone || ""
   );
@@ -51,34 +52,40 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
   const handleSendWhatsAppImage = async () => {
     try {
       setIsGeneratingImage(true);
+      setShareNotice("");
       const { blob } = await generateReceiptImageBlob(invoice, customFooter);
+      const fileName = `bazaar_invoice_${invoice.invoiceNumber || "order"}.png`;
+      const imageFile = new File([blob], fileName, { type: "image/png" });
 
-      // Auto download the invoice image so cashier has it immediately ready
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `bazaar_invoice_${invoice.invoiceNumber || "order"}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const totalVal = invoice.finalTotal ?? invoice.netTotal ?? invoice.subTotal ?? 0;
 
-      // Try copy to clipboard if supported
-      try {
-        if (navigator.clipboard && (window as any).ClipboardItem) {
-          await navigator.clipboard.write([
-            new (window as any).ClipboardItem({ "image/png": blob }),
-          ]);
+      // 1. Mobile Native File Share: Opens WhatsApp with the REAL image file attached
+      if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
+        try {
+          await navigator.share({
+            files: [imageFile],
+            title: `فاتورة مشتريات بازار كاجوال وير VIP (${invoice.invoiceNumber})`,
+            text: `فاتورة مشتريات بازار كاجوال وير (${invoice.invoiceNumber}) - فرع عباس العقاد 👑`,
+          });
+          setIsGeneratingImage(false);
+          return;
+        } catch (shareErr: any) {
+          if (shareErr.name === "AbortError") {
+            setIsGeneratingImage(false);
+            return;
+          }
+          console.warn("Share API error, fallback to hosted upload:", shareErr);
         }
-      } catch (clipErr) {
-        // clipboard write optional
       }
 
       // Check phone or ask user
       let phone = (targetPhone || "").trim().replace(/\D/g, "");
       if (!phone) {
         const entered = prompt("يرجى إدخال رقم هاتف العميل لإرسال الفاتورة عبر واتساب:", "010");
-        if (!entered) return;
+        if (!entered) {
+          setIsGeneratingImage(false);
+          return;
+        }
         phone = entered.trim().replace(/\D/g, "");
       }
 
@@ -86,17 +93,57 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
         phone = "2" + phone;
       }
 
-      const totalVal = invoice.finalTotal ?? invoice.netTotal ?? invoice.subTotal ?? 0;
+      // 2. Upload to ImgBB to get a live image preview card in WhatsApp
+      let hostedImageUrl = "";
+      try {
+        const uploadForm = new FormData();
+        uploadForm.append("image", imageFile);
+        const uploadRes = await fetch("/api/upload", { method: "POST", body: uploadForm });
+        const uploadData = await uploadRes.json();
+        if (uploadData.success && uploadData.url) {
+          hostedImageUrl = uploadData.url;
+        }
+      } catch (upErr) {
+        console.warn("Hosted upload error:", upErr);
+      }
+
+      // 3. Auto-download PNG image for cashier
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      // 4. Copy image to Clipboard for instant Desktop WhatsApp Web Paste (Ctrl+V)
+      try {
+        if (navigator.clipboard && (window as any).ClipboardItem) {
+          await navigator.clipboard.write([
+            new (window as any).ClipboardItem({ "image/png": blob }),
+          ]);
+        }
+      } catch (clipErr) {}
+
+      // 5. Construct rich WhatsApp message with live image preview link
+      const imageLinkSection = hostedImageUrl
+        ? `📸 رابط صورة الفاتورة الرسمية (اضغط للمعاينة والحفظ مباشرة):\n${hostedImageUrl}\n\n`
+        : `📸 تم تنزيل صورة الفاتورة الرسمية وحفظها (اضغط لصق Ctrl+V داخل الشات لإرسال الصورة مباشرة).\n\n`;
+
       const text = encodeURIComponent(
         `أهلاً بك في بازار كاجوال وير (BAZAAR VIP) 🛍️👑\n` +
         `تم إصدار فاتورة مشترياتك رقم: (${invoice.invoiceNumber})\n` +
         `بإجمالي صافي: ${Number(totalVal).toLocaleString("ar-EG")} ج.م.\n\n` +
-        `📸 تم تجهيز صورة الفاتورة الرسمية للاحتفاظ بها.\n` +
+        imageLinkSection +
         `🏷️ سياسة الاستبدال والاسترجاع: 14 يوماً بأصل الفاتورة والتيكت بحالته الأصلية.\n` +
         `سعدنا جداً بزيارتكم في فرع عباس العقاد!`
       );
 
-      window.open(`https://wa.me/${phone}?text=${text}`, "_blank");
+      setShareNotice("تم نسخ صورة الفاتورة لحافظة جهازك وتنزيلها! اضغط Ctrl + V (لصق) داخل محادثة واتساب لإرسال الصورة فوراً 📸");
+
+      const waUrl = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+      window.open(waUrl, "_blank");
     } catch (e) {
       console.error(e);
       alert("حدث خطأ أثناء معالجة صورة الفاتورة لواتساب");
@@ -509,6 +556,12 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
                 </div>
               </div>
             </div>
+
+            {shareNotice && (
+              <div className="w-full mt-3 p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-center font-bold animate-in fade-in">
+                {shareNotice}
+              </div>
+            )}
 
             {/* Action Buttons: WhatsApp Image, Download PNG, Thermal Print */}
             <div className="w-full flex flex-col sm:flex-row gap-2 pt-4 border-t border-white/10 mt-4">

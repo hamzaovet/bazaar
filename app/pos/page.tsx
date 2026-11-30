@@ -132,6 +132,7 @@ export default function POSPage() {
 
   // Cart
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [mobileTab, setMobileTab] = useState<"catalog" | "cart">("catalog");
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [settings, setSettings] = useState<any>(null);
 
@@ -747,31 +748,28 @@ export default function POSPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-gray-100 flex flex-col font-['Cairo',sans-serif]">
+    <div className="min-h-screen bg-[#0a0a0f] text-gray-100 flex flex-col font-['Cairo',sans-serif] w-full max-w-full overflow-x-hidden relative">
       {/* Top POS Header */}
-      <header className="bg-[#0c0c14] border-b border-white/10 px-4 py-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <a href="/" className="flex items-center gap-2 hover:opacity-90">
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ffb703] to-[#fb8500] flex items-center justify-center text-black font-black text-lg shadow-md shadow-[#ffb703]/20">
+      <header className="bg-[#0c0c14] border-b border-white/10 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 max-w-full shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <a href="/" className="flex items-center gap-2 hover:opacity-90 shrink-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#ffb703] to-[#fb8500] flex items-center justify-center text-black font-black text-base sm:text-lg shadow-md shadow-[#ffb703]/20">
               B
             </span>
-            <div>
-              <div className="text-base font-black tracking-wider neon-bazaar-text leading-none">
+            <div className="hidden xs:block">
+              <div className="text-sm sm:text-base font-black tracking-wider neon-bazaar-text leading-none">
                 Bazaar
               </div>
-              <p className="text-[9px] text-[#00ff66] font-black uppercase font-mono mt-0.5">
-                POS CASHIER
+              <p className="text-[8px] sm:text-[9px] text-[#00ff66] font-black uppercase font-mono mt-0.5">
+                POS
               </p>
             </div>
           </a>
 
           {/* Active Branch Selector or Badge */}
           {(!session?.branchId || session?.role === "owner" || session?.role === "general_manager") && branches.length > 0 ? (
-            <div className="flex items-center gap-2 bg-[#12121a] border border-[#ffb703]/50 px-3 py-1 rounded-xl shadow-inner">
-              <span className="text-[#ffb703] text-xs font-bold flex items-center gap-1">
-                <span>🏬</span>
-                <span className="hidden sm:inline">الفرع:</span>
-              </span>
+            <div className="flex items-center gap-1 sm:gap-2 bg-[#12121a] border border-[#ffb703]/50 px-2 sm:px-3 py-1 rounded-xl shadow-inner max-w-[140px] sm:max-w-none">
+              <span className="text-[#ffb703] text-xs font-bold shrink-0">🏬</span>
               <select
                 value={activeBranchId}
                 onChange={(e) => {
@@ -783,7 +781,7 @@ export default function POSPage() {
                   const bName = branches.find((b) => b.id === newBId)?.name || "";
                   showToast(`تم التبديل إلى: ${bName}`, "info");
                 }}
-                className="bg-transparent text-xs font-black text-amber-300 focus:outline-none cursor-pointer"
+                className="bg-transparent text-[11px] sm:text-xs font-black text-amber-300 focus:outline-none cursor-pointer truncate max-w-full"
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id} className="bg-[#12121a] text-white">
@@ -795,7 +793,7 @@ export default function POSPage() {
           ) : (
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-[#ffb703]">
               <span>🏬</span>
-              <span>
+              <span className="truncate">
                 {branches.find((b) => b.id === activeBranchId)?.name ||
                   session?.branch?.name ||
                   "فرع عباس العقاد الرئيسي"}
@@ -805,19 +803,20 @@ export default function POSPage() {
         </div>
 
         {/* Shift status & Cashier info */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {shift ? (
             <button
               onClick={() => {
                 setShiftAction("CLOSE");
                 setShowShiftModal(true);
               }}
-              className="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-400 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md group"
+              className="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-400 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 sm:gap-2 transition-all shadow-md group"
             >
-              <Clock size={15} className="text-emerald-300" />
+              <Clock size={14} className="text-emerald-300" />
               <span className="hidden md:inline">وردية نشطة ({shift.totalSales?.toLocaleString("ar-EG") || 0} ج.م)</span>
-              <span className="text-[11px] bg-red-500/20 group-hover:bg-red-500 group-hover:text-white text-red-300 border border-red-500/30 px-2 py-0.5 rounded-lg transition-all font-black">
-                إقفال الوردية والتصفية اليومية (Z-Report) 🔒
+              <span className="text-[10px] sm:text-[11px] bg-red-500/20 group-hover:bg-red-500 group-hover:text-white text-red-300 border border-red-500/30 px-2 py-0.5 rounded-lg transition-all font-black">
+                <span className="sm:hidden">إقفال 🔒</span>
+                <span className="hidden sm:inline">إقفال الوردية والتصفية (Z-Report) 🔒</span>
               </span>
             </button>
           ) : (
@@ -826,68 +825,101 @@ export default function POSPage() {
                 setShiftAction("OPEN");
                 setShowShiftModal(true);
               }}
-              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black px-4 py-1.5 rounded-xl text-xs font-black shadow-lg shadow-amber-500/25 transition-all flex items-center gap-1.5"
+              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black px-2.5 sm:px-4 py-1.5 rounded-xl text-xs font-black shadow-lg shadow-amber-500/25 transition-all flex items-center gap-1.5"
             >
-              <Sparkles size={15} />
-              <span>✨ فتح وردية جديدة للبدء</span>
+              <Sparkles size={14} />
+              <span>فتح وردية ✨</span>
             </button>
           )}
 
           {/* Today's Invoices & Reprint */}
           <button
             onClick={handleFetchInvoices}
-            className="bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+            className="bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 hover:text-white p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
             title="استعراض فواتير اليوم وإعادة طباعة أي ريسيت"
           >
             <Receipt size={14} className="text-amber-400" />
-            <span className="hidden sm:inline">سجل الفواتير</span>
+            <span className="hidden md:inline">سجل الفواتير</span>
           </button>
 
           {/* Cashier User Info */}
-          <div className="text-right hidden sm:block border-r border-white/10 pr-3 mr-1">
-            <div className="text-xs font-bold text-amber-300">👤 {session?.name}</div>
+          <div className="text-right hidden lg:block border-r border-white/10 pr-2.5 mr-0.5">
+            <div className="text-xs font-bold text-amber-300 truncate max-w-[100px]">👤 {session?.name}</div>
             <div className="text-[10px] text-white/50">{session?.role}</div>
           </div>
 
           {/* Home Link */}
           <a
             href="/"
-            className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 flex items-center gap-1 text-xs font-bold transition-all"
+            className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 flex items-center gap-1 text-xs font-bold transition-all"
             title="الرجوع لصفحة المتجر الرئيسية"
           >
-            <Home size={15} className="text-amber-400" />
-            <span className="hidden sm:inline">المتجر</span>
+            <Home size={14} className="text-amber-400" />
+            <span className="hidden xl:inline">المتجر</span>
           </a>
 
           {/* Admin Link */}
           <a
             href="/admin"
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 border border-white/10"
+            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 border border-white/10 hidden sm:flex"
             title="لوحة الإدارة"
           >
-            <Layers size={16} />
+            <Layers size={14} />
           </a>
 
           {/* Cashier Logout Button */}
           <button
             onClick={handlePosLogout}
-            className="px-2.5 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1 text-xs font-bold transition-all cursor-pointer active:scale-95"
+            className="p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1 text-xs font-bold transition-all cursor-pointer active:scale-95"
             title="تسجيل خروج الكاشير"
           >
-            <LogOut size={15} />
-            <span className="hidden sm:inline">خروج</span>
+            <LogOut size={14} />
+            <span className="hidden md:inline">خروج</span>
           </button>
         </div>
       </header>
 
+      {/* Mobile Tab Switcher (Visible only on screens < lg) */}
+      <div className="lg:hidden flex items-center bg-[#0d0d14] border-b border-white/10 p-2 gap-2 sticky top-0 z-20 shadow-md shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileTab("catalog")}
+          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+            mobileTab === "catalog"
+              ? "bg-amber-500 text-black shadow-md font-black"
+              : "bg-white/5 text-white/70 hover:text-white border border-white/5"
+          }`}
+        >
+          <span>🛍️</span>
+          <span>الأصناف والكتالوج</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("cart")}
+          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all relative ${
+            mobileTab === "cart"
+              ? "bg-amber-500 text-black shadow-md font-black"
+              : "bg-white/5 text-white/70 hover:text-white border border-white/5"
+          }`}
+        >
+          <span>🧾</span>
+          <span>الفاتورة والحساب</span>
+          {cart.length > 0 && (
+            <span className="bg-red-600 text-white text-[10px] font-mono px-2 py-0.5 rounded-full font-black animate-pulse">
+              {totalCartPieces}
+            </span>
+          )}
+        </button>
+      </div>
+
       {/* Main Workspace: Left = Search & Catalog, Right = Active Invoice Cart */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden w-full max-w-full">
         {/* Left Side: Barcode Scanner / Product Lookup */}
-        <div className="flex-1 p-4 flex flex-col overflow-y-auto border-b lg:border-b-0 lg:border-l border-white/10">
+        <div className={`flex-1 min-w-0 max-w-full p-3 sm:p-4 flex flex-col overflow-y-auto border-b lg:border-b-0 lg:border-l border-white/10 ${mobileTab === "cart" ? "hidden lg:flex" : "flex"}`}>
           {/* Barcode / Smart Item Code Fast Input */}
-          <div className="flex gap-2 mb-3">
-            <div className="relative flex-1">
-              <Barcode className="absolute right-3.5 top-3.5 text-amber-400" size={20} />
+          <div className="flex gap-2 mb-3 max-w-full">
+            <div className="relative flex-1 min-w-0">
+              <Barcode className="absolute right-3.5 top-3.5 text-amber-400" size={18} />
               <input
                 id="scanner-input"
                 type="text"
@@ -900,7 +932,7 @@ export default function POSPage() {
                     setBarcodeInput("");
                   }
                 }}
-                className="w-full bg-[#14141d] border border-amber-500/30 focus:border-amber-400 rounded-2xl py-3 pr-11 pl-4 text-sm text-white placeholder-white/40 outline-none shadow-inner"
+                className="w-full min-w-0 bg-[#14141d] border border-amber-500/30 focus:border-amber-400 rounded-2xl py-2.5 sm:py-3 pr-10 pl-3 text-xs sm:text-sm text-white placeholder-white/40 outline-none shadow-inner"
               />
             </div>
             <button
@@ -910,15 +942,16 @@ export default function POSPage() {
                   setBarcodeInput("");
                 }
               }}
-              className="bg-amber-500 hover:bg-amber-400 text-black px-5 font-black rounded-2xl text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 active:scale-95 transition-all"
+              className="bg-amber-500 hover:bg-amber-400 text-black px-3 sm:px-5 font-black rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 active:scale-95 transition-all whitespace-nowrap shrink-0"
             >
-              <Search size={16} />
-              بحث بالكود أو الاسم
+              <Search size={15} />
+              <span className="hidden sm:inline">بحث بالكود أو الاسم</span>
+              <span className="sm:hidden">بحث</span>
             </button>
           </div>
 
           {/* Category Quick Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 max-w-full scrollbar-none min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -1132,16 +1165,16 @@ export default function POSPage() {
                 {cart.map((item) => (
                   <div
                     key={item.variantId}
-                    className="p-3 bg-[#13131c] border border-white/10 rounded-2xl flex items-center justify-between gap-3 shadow-md"
+                    className="p-3 bg-[#13131c] border border-white/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shadow-md"
                   >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-xs text-white">{item.name}</h4>
-                        <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.2 rounded font-bold">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-bold text-xs text-white truncate max-w-full">{item.name}</h4>
+                        <span className="text-[10px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded font-bold">
                           {item.color} • مقاس {item.size}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-[10px] text-white/50 mt-1">
+                      <div className="flex items-center gap-3 text-[10px] text-white/50 mt-1 flex-wrap">
                         <span className="font-mono">باركود: {item.barcode}</span>
                         <span>السعر: {item.unitPrice} ج</span>
                         <button
@@ -1164,36 +1197,35 @@ export default function POSPage() {
                       </div>
                     </div>
 
-                    {/* Quantity Adjust */}
-                    <div className="flex items-center gap-2 bg-black/50 px-2 py-1 rounded-xl border border-white/10">
-                      <button
-                        onClick={() => updateLineQty(item.variantId, -1)}
-                        className="text-white/70 hover:text-white p-1"
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span className="text-xs font-bold font-mono px-1">{item.quantity}</span>
-                      <button
-                        onClick={() => updateLineQty(item.variantId, 1)}
-                        className="text-white/70 hover:text-white p-1"
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
+                    {/* Quantity Adjust, Subtotal, Delete */}
+                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/5">
+                      <div className="flex items-center gap-1.5 bg-black/50 px-2 py-1 rounded-xl border border-white/10">
+                        <button
+                          onClick={() => updateLineQty(item.variantId, -1)}
+                          className="text-white/70 hover:text-white p-1"
+                        >
+                          <Minus size={13} />
+                        </button>
+                        <span className="text-xs font-bold font-mono px-1.5">{item.quantity}</span>
+                        <button
+                          onClick={() => updateLineQty(item.variantId, 1)}
+                          className="text-white/70 hover:text-white p-1"
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </div>
 
-                    {/* Subtotal & Delete */}
-                    <div className="text-left min-w-[70px]">
-                      <div className="font-black text-amber-400 text-sm">
+                      <div className="text-left font-black text-amber-400 text-sm font-mono whitespace-nowrap">
                         {item.unitPrice * item.quantity} ج
                       </div>
-                    </div>
 
-                    <button
-                      onClick={() => removeLine(item.variantId)}
-                      className="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                      <button
+                        onClick={() => removeLine(item.variantId)}
+                        className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1202,8 +1234,21 @@ export default function POSPage() {
         </div>
 
         {/* Right Side: Invoice Summary, Customer CRM, Payment Checkout */}
-        <div className="w-full lg:w-[380px] bg-[#101017] p-5 flex flex-col justify-between shadow-2xl">
+        <div className={`w-full min-w-0 max-w-full lg:w-[380px] bg-[#101017] p-4 sm:p-5 flex flex-col justify-between shadow-2xl ${mobileTab === "catalog" ? "hidden lg:flex" : "flex"}`}>
           <div className="space-y-4">
+            {/* Mobile Back-to-Catalog Button */}
+            <div className="lg:hidden flex items-center justify-between pb-3 border-b border-white/10">
+              <button
+                type="button"
+                onClick={() => setMobileTab("catalog")}
+                className="text-xs text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 py-1.5 rounded-xl transition-all"
+              >
+                <span>➕</span>
+                <span>إضافة أصناف أخرى من الكتالوج</span>
+              </button>
+              <span className="text-xs font-mono text-white/50">{totalCartPieces} قطع في السلة</span>
+            </div>
+
             <h3 className="text-sm font-bold text-white flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
                 <span>🧾</span>
@@ -1445,6 +1490,28 @@ export default function POSPage() {
           </div>
         </div>
       </div>
+
+      {/* Floating Bottom Bar for Mobile when browsing Catalog */}
+      {mobileTab === "catalog" && cart.length > 0 && (
+        <div className="lg:hidden fixed bottom-3 left-3 right-3 z-30 animate-in slide-in-from-bottom duration-200">
+          <button
+            type="button"
+            onClick={() => setMobileTab("cart")}
+            className="w-full bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-black font-black p-3.5 rounded-2xl shadow-2xl flex items-center justify-between border-2 border-amber-300 active:scale-95 transition-all"
+          >
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-black text-amber-400 flex items-center justify-center text-xs font-mono font-bold">
+                {totalCartPieces}
+              </span>
+              <span className="text-xs font-black">محتويات الفاتورة</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-black font-mono">{netTotal} ج.م</span>
+              <span className="text-xs bg-black/25 text-white px-2.5 py-1 rounded-xl">الحساب والدفع 👈</span>
+            </div>
+          </button>
+        </div>
+      )}
 
       {/* Split Payment Modal */}
       {showPaymentModal && paymentMethod === "split" && (
