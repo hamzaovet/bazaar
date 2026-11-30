@@ -1529,7 +1529,9 @@ export default function MohamedAshrafExecutivePage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-base">
-                          {alert.type?.includes("OWNER")
+                          {alert.type?.includes("SHIFT")
+                            ? "🔒"
+                            : alert.type?.includes("OWNER")
                             ? "👑"
                             : alert.type?.includes("BARGAIN")
                             ? "🏷️"
@@ -1546,7 +1548,7 @@ export default function MohamedAshrafExecutivePage() {
                       </span>
                     </div>
 
-                    <p className="text-xs text-white/70 leading-relaxed pr-6">{alert.message}</p>
+                    <p className="text-xs text-white/80 leading-relaxed pr-6 whitespace-pre-line font-['Cairo']">{alert.message}</p>
                   </div>
                 ))
               )}

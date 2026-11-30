@@ -24,6 +24,10 @@ import {
   Receipt,
   Eye,
   Home,
+  Share2,
+  MessageCircle,
+  FileText,
+  Check,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import PrintThermalReceipt from "@/components/PrintThermalReceipt";
@@ -166,6 +170,11 @@ export default function POSPage() {
   const [shiftAction, setShiftAction] = useState<"OPEN" | "CLOSE">("OPEN");
   const [shiftOpeningCash, setShiftOpeningCash] = useState<number>(500);
   const [shiftActualCash, setShiftActualCash] = useState<number>(0);
+  const [shiftClosingNotes, setShiftClosingNotes] = useState<string>("");
+  const [closedZReport, setClosedZReport] = useState<any | null>(null);
+
+  // Quick Product & Size Selector Modal
+  const [selectedProductForQuickAdd, setSelectedProductForQuickAdd] = useState<any | null>(null);
 
   // Receipt Modal
   const [completedInvoice, setCompletedInvoice] = useState<any>(null);
@@ -565,7 +574,34 @@ export default function POSPage() {
     }
   };
 
-  // Open Shift handler
+  // Quick Click on Product Card
+  const handleProductCardClick = (p: any) => {
+    if (!p.variants || p.variants.length === 0) {
+      showToast("لا توجد مقاسات مسجلة لهذا الصنف", "info");
+      return;
+    }
+    if (p.variants.length === 1) {
+      const v = p.variants[0];
+      addVariantToCart({
+        variantId: v.id,
+        productId: p.id,
+        name: p.nameAr,
+        color: v.color,
+        size: v.size,
+        barcode: v.barcode,
+        unitPrice: v.priceOverride || p.basePrice,
+        unitCost: v.costPriceOverride || p.costPrice,
+        quantity: 1,
+      });
+      playBeep(880, 0.1);
+      showToast(`تمت إضافة: ${p.nameAr} (${v.size}) للفاتورة ✅`, "success");
+      return;
+    }
+    // If multiple variants exist, open the quick size selector modal!
+    setSelectedProductForQuickAdd(p);
+  };
+
+  // Open & Close Shift handler
   const handleShiftSubmit = async () => {
     if (!session) return;
     const targetBranchId = activeBranchId || session.branchId;
@@ -580,6 +616,7 @@ export default function POSPage() {
           userId: session.id,
           startCash: shiftOpeningCash,
           actualCash: shiftActualCash,
+          notes: shiftClosingNotes,
         }),
       });
 
@@ -587,12 +624,20 @@ export default function POSPage() {
       if (data.success) {
         setShowShiftModal(false);
         loadCurrentShift(session.id, targetBranchId);
-        showToast(shiftAction === "OPEN" ? "تم فتح الوردية بنجاح" : "تم إغلاق الوردية وحساب العهدة بنجاح", "success");
+        if (shiftAction === "CLOSE") {
+          showToast("تم إغلاق الوردية وحساب العهدة بنجاح 🔒", "success");
+          if (data.zReport) {
+            setClosedZReport(data.zReport);
+          }
+        } else {
+          showToast("تم فتح الوردية بنجاح ✨", "success");
+        }
       } else {
         showToast(data.error || "فشل معالجة الوردية", "error");
       }
     } catch (e) {
       console.error(e);
+      showToast("حدث خطأ أثناء الاتصال بالخادم", "error");
     }
   };
 
@@ -767,11 +812,13 @@ export default function POSPage() {
                 setShiftAction("CLOSE");
                 setShowShiftModal(true);
               }}
-              className="bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+              className="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-400 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md group"
             >
-              <Clock size={14} />
-              <span>وردية نشطة ({shift.totalSales} ج.م)</span>
-              <span className="text-[10px] text-emerald-300 underline mr-1">تقفيل</span>
+              <Clock size={15} className="text-emerald-300" />
+              <span className="hidden md:inline">وردية نشطة ({shift.totalSales?.toLocaleString("ar-EG") || 0} ج.م)</span>
+              <span className="text-[11px] bg-red-500/20 group-hover:bg-red-500 group-hover:text-white text-red-300 border border-red-500/30 px-2 py-0.5 rounded-lg transition-all font-black">
+                إقفال الوردية والتصفية اليومية (Z-Report) 🔒
+              </span>
             </button>
           ) : (
             <button
@@ -779,10 +826,10 @@ export default function POSPage() {
                 setShiftAction("OPEN");
                 setShowShiftModal(true);
               }}
-              className="bg-amber-500 hover:bg-amber-400 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-md shadow-amber-500/20 transition-all flex items-center gap-1"
+              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black px-4 py-1.5 rounded-xl text-xs font-black shadow-lg shadow-amber-500/25 transition-all flex items-center gap-1.5"
             >
-              <Sparkles size={14} />
-              <span>فتح وردية جديدة</span>
+              <Sparkles size={15} />
+              <span>✨ فتح وردية جديدة للبدء</span>
             </button>
           )}
 
@@ -917,53 +964,76 @@ export default function POSPage() {
           {/* Quick Catalog Grid for Category Browsing */}
           {showCatalogGrid && catalogProducts.length > 0 && (
             <div className="bg-[#12121b] border border-white/10 rounded-2xl p-3 mb-4 shadow-xl animate-in fade-in duration-150">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
+              <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 flex-wrap gap-1">
                 <span className="text-xs font-bold text-amber-400">
                   أصناف {selectedCatSlug === "all" ? "جميع الأقسام" : categories.find((c) => c.slug === selectedCatSlug)?.nameAr || ""} ({catalogProducts.length} صنف):
                 </span>
-                <span className="text-[10px] text-white/40">اضغط على المقاس لإضافته فوراً للسلة</span>
+                <span className="text-[11px] text-amber-300/80 font-medium">
+                  👈 اضغط على الصنف لفتح المقاسات، أو اضغط المقاس مباشرة للإضافة الفورية للفاتورة
+                </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 max-h-80 overflow-y-auto pr-1">
                 {catalogProducts.map((p) => (
                   <div
                     key={p.id}
-                    className="p-2.5 bg-[#171724] border border-white/10 hover:border-amber-500/40 rounded-xl flex flex-col justify-between transition-all"
+                    onClick={() => handleProductCardClick(p)}
+                    className="p-3 bg-[#171724] border border-white/10 hover:border-amber-400 hover:bg-[#1c1c2e] rounded-2xl flex flex-col justify-between transition-all cursor-pointer shadow-md group relative overflow-hidden active:scale-[0.99]"
+                    title="اضغط لإضافة الصنف للفاتورة"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-1">
-                        <h4 className="font-bold text-xs text-white truncate" title={p.nameAr}>{p.nameAr}</h4>
-                        <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 px-1 rounded">
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded-md">
                           {p.sku || "—"}
                         </span>
+                        <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 group-hover:bg-amber-500 group-hover:text-black border border-amber-500/30 px-2 py-0.5 rounded-lg transition-all flex items-center gap-1 shadow-sm">
+                          <span>+ أضف</span>
+                          <span>🛒</span>
+                        </span>
                       </div>
-                      <div className="text-xs font-black text-emerald-400 mt-1 font-mono">{p.basePrice} ج.م</div>
+                      <h4 className="font-bold text-xs text-white line-clamp-2 leading-relaxed" title={p.nameAr}>
+                        {p.nameAr}
+                      </h4>
+                      <div className="flex items-center justify-between mt-2">
+                        <div className="text-sm font-black text-emerald-400 font-mono">
+                          {p.basePrice} <span className="text-[10px] text-white/50 font-normal">ج.م</span>
+                        </div>
+                        <span className="text-[10px] text-white/40">
+                          {p.variants?.length || 0} مقاسات
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1 mt-2 pt-1 border-t border-white/10">
-                      {p.variants?.map((v: any) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          onClick={() => {
-                            addVariantToCart({
-                              variantId: v.id,
-                              productId: p.id,
-                              name: p.nameAr,
-                              color: v.color,
-                              size: v.size,
-                              barcode: v.barcode,
-                              unitPrice: v.priceOverride || p.basePrice,
-                              unitCost: v.costPriceOverride || p.costPrice,
-                              quantity: 1,
-                            });
-                            playBeep(880, 0.1);
-                            showToast(`تمت إضافة: ${p.nameAr} (${v.size})`, "success");
-                          }}
-                          className="px-1.5 py-0.5 rounded bg-black/60 hover:bg-amber-500 hover:text-black border border-white/15 text-[10px] font-bold transition-colors"
-                          title={`كود: ${v.sku || v.barcode} | رصيد: ${v.stockCentral}`}
-                        >
-                          {v.size}
-                        </button>
-                      ))}
+
+                    <div className="mt-2.5 pt-2 border-t border-white/10 space-y-1">
+                      <div className="text-[10px] text-white/40">اضغط المقاس للإضافة:</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {p.variants?.map((v: any) => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation(); // don't open modal, add directly!
+                              addVariantToCart({
+                                variantId: v.id,
+                                productId: p.id,
+                                name: p.nameAr,
+                                color: v.color,
+                                size: v.size,
+                                barcode: v.barcode,
+                                unitPrice: v.priceOverride || p.basePrice,
+                                unitCost: v.costPriceOverride || p.costPrice,
+                                quantity: 1,
+                              });
+                              playBeep(880, 0.1);
+                              showToast(`تمت إضافة: ${p.nameAr} (${v.size}) للفاتورة ✅`, "success");
+                            }}
+                            className="px-2 py-1 rounded-lg bg-black/60 hover:bg-amber-500 hover:text-black border border-white/15 hover:border-amber-400 text-xs font-bold font-mono text-white transition-all flex items-center gap-1 active:scale-95 shadow-sm"
+                            title={`كود: ${v.sku || v.barcode} | رصيد: ${v.stockCentral}`}
+                          >
+                            <span className="text-amber-400 font-black">+</span>
+                            <span>{v.size}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -978,7 +1048,8 @@ export default function POSPage() {
               {searchResults.map((p) => (
                 <div
                   key={p.id}
-                  className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-between cursor-pointer transition-all"
+                  onClick={() => handleProductCardClick(p)}
+                  className="p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 hover:border-amber-500/40 flex items-center justify-between cursor-pointer transition-all gap-2"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -992,12 +1063,14 @@ export default function POSPage() {
                     <p className="text-[10px] text-white/50">{p.category?.nameAr || p.material || ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-black text-amber-400 text-xs">{p.basePrice} ج.م</span>
-                    <div className="flex gap-1">
+                    <span className="font-black text-amber-400 text-xs font-mono">{p.basePrice} ج.م</span>
+                    <div className="flex gap-1 flex-wrap">
                       {p.variants.map((v: any) => (
                         <button
                           key={v.id}
-                          onClick={() => {
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
                             addVariantToCart({
                               variantId: v.id,
                               productId: p.id,
@@ -1010,10 +1083,12 @@ export default function POSPage() {
                               quantity: 1,
                             });
                             playBeep(880, 0.1);
+                            showToast(`تمت إضافة: ${p.nameAr} (${v.size})`, "success");
                           }}
-                          className="px-2 py-1 rounded bg-black/40 hover:bg-amber-500 hover:text-black border border-white/10 text-[10px] font-bold transition-colors"
+                          className="px-2 py-1 rounded-lg bg-black/50 hover:bg-amber-500 hover:text-black border border-white/15 text-xs font-bold font-mono transition-colors flex items-center gap-0.5"
                         >
-                          {v.size} ({v.color})
+                          <span className="text-amber-400 font-bold">+</span>
+                          <span>{v.size}</span>
                         </button>
                       ))}
                     </div>
@@ -1443,49 +1518,100 @@ export default function POSPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-[#121218] border border-amber-500/30 rounded-3xl p-6 w-full max-w-md shadow-2xl text-white">
             <h3 className="font-bold text-base mb-2">
-              {shiftAction === "OPEN" ? "فتح وردية جديدة لكاشير الفرع" : "تقفيل الوردية وجرد الدرج"}
+              {shiftAction === "OPEN" ? "✨ فتح وردية جديدة لكاشير الفرع" : "🔒 تقفيل الوردية والتصفية اليومية (Z-Report)"}
             </h3>
             <p className="text-xs text-white/50 mb-4">
               {shiftAction === "OPEN"
-                ? "أدخل قيمة العهدة النقدية الافتتاحية في الدرج (الفكة)"
-                : "أدخل المبلغ الفعلي الموجود في الدرج لحساب العجز أو الزيادة ومطابقة المبيعات"}
+                ? "أدخل قيمة العهدة النقدية الافتتاحية في الدرج (الفكة) لبدء احتساب مبيعات اليوم."
+                : "أدخل المبلغ الفعلي الموجود في الدرج لحساب العجز أو الزيادة، وسيتم إرسال التقرير الشامل فوراً لمحمد أشرف."}
             </p>
 
             <div className="space-y-3">
               {shiftAction === "OPEN" ? (
                 <div>
-                  <label className="text-xs text-white/70 block mb-1">العهدة الافتتاحية (كاش):</label>
+                  <label className="text-xs text-white/70 block mb-1">العهدة الافتتاحية (كاش الفكة):</label>
                   <input
                     type="number"
                     value={shiftOpeningCash}
                     onChange={(e) => setShiftOpeningCash(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-black/50 border border-white/15 rounded-xl p-3 font-mono text-white text-center text-lg font-bold"
+                    className="w-full bg-black/50 border border-amber-500/40 focus:border-amber-400 rounded-xl p-3 font-mono text-white text-center text-xl font-bold outline-none"
+                    autoFocus
                   />
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="p-3 bg-white/5 rounded-xl text-xs space-y-1.5">
-                    <div className="flex justify-between">
-                      <span>العهدة الافتتاحية:</span>
-                      <span className="font-mono">{shift?.startCash} ج.م</span>
+                  <div className="p-3.5 bg-black/50 border border-white/10 rounded-2xl text-xs space-y-2">
+                    <div className="flex justify-between text-white/70">
+                      <span>العهدة الافتتاحية (الفكة):</span>
+                      <span className="font-mono font-bold text-white">{shift?.startCash || 0} ج.م</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between text-white/70">
                       <span>مبيعات الكاش بالوردية:</span>
-                      <span className="font-mono">{shift?.cashSales} ج.م</span>
+                      <span className="font-mono font-bold text-emerald-400">+{shift?.cashSales || 0} ج.م</span>
                     </div>
-                    <div className="flex justify-between font-bold text-amber-400 border-t border-white/10 pt-1">
+                    <div className="flex justify-between text-white/70">
+                      <span>مبيعات فيزا بالوردية:</span>
+                      <span className="font-mono font-bold text-sky-400">{shift?.visaSales || 0} ج.م</span>
+                    </div>
+                    <div className="flex justify-between text-white/70">
+                      <span>مبيعات إنستاباي:</span>
+                      <span className="font-mono font-bold text-purple-400">{shift?.instapaySales || 0} ج.م</span>
+                    </div>
+                    <div className="flex justify-between text-white/70 font-bold border-t border-white/10 pt-1.5">
+                      <span>إجمالي مبيعات الوردية:</span>
+                      <span className="font-mono text-amber-300 font-bold">{shift?.totalSales || 0} ج.م</span>
+                    </div>
+                    <div className="flex justify-between font-black text-amber-400 border-t border-amber-500/20 pt-1.5 text-sm">
                       <span>الكاش المتوقع بالدرج:</span>
-                      <span className="font-mono">{shift?.startCash + shift?.cashSales} ج.م</span>
+                      <span className="font-mono font-bold">{(shift?.startCash || 0) + (shift?.cashSales || 0)} ج.م</span>
                     </div>
                   </div>
+
                   <div>
-                    <label className="text-xs text-white/70 block mb-1">المبلغ الفعلي في الدرج:</label>
+                    <label className="text-xs text-white/80 block mb-1 font-bold">المبلغ الفعلي في الدرج بعد العد:</label>
                     <input
                       type="number"
-                      value={shiftActualCash}
+                      value={shiftActualCash || ""}
                       onChange={(e) => setShiftActualCash(parseFloat(e.target.value) || 0)}
-                      placeholder="0"
-                      className="w-full bg-black/50 border border-amber-500/40 rounded-xl p-3 font-mono text-white text-center text-lg font-bold"
+                      placeholder="أدخل الكاش الفعلي بالدرج"
+                      className="w-full bg-black/60 border border-amber-500/50 rounded-xl p-3 font-mono text-white text-center text-xl font-bold outline-none focus:border-amber-400"
+                      autoFocus
+                    />
+                  </div>
+
+                  {/* Real-time Difference Feedback */}
+                  {(() => {
+                    const expected = (shift?.startCash || 0) + (shift?.cashSales || 0);
+                    const diff = (shiftActualCash || 0) - expected;
+                    if (diff === 0) {
+                      return (
+                        <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-bold text-center">
+                          ✅ الدرج مطابق تماماً بالقرش (لا يوجد عجز أو زيادة)
+                        </div>
+                      );
+                    }
+                    if (diff < 0) {
+                      return (
+                        <div className="p-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-bold text-center">
+                          ⚠️ يوجد عجز في الدرج بمقدار {Math.abs(diff).toLocaleString("ar-EG")} ج.م
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="p-2.5 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-400 text-xs font-bold text-center">
+                        ✨ يوجد فائض في الدرج بمقدار {diff.toLocaleString("ar-EG")} ج.م
+                      </div>
+                    );
+                  })()}
+
+                  <div>
+                    <label className="text-[11px] text-white/60 block mb-1">ملاحظات التقفيل والتسليم لمحمد أشرف (اختياري):</label>
+                    <input
+                      type="text"
+                      value={shiftClosingNotes}
+                      onChange={(e) => setShiftClosingNotes(e.target.value)}
+                      placeholder="أي ملاحظات حول عجز، زيادة، أو تسليم العهدة"
+                      className="w-full bg-black/50 border border-white/10 rounded-xl p-2.5 text-xs text-white outline-none focus:border-white/30"
                     />
                   </div>
                 </div>
@@ -1497,7 +1623,7 @@ export default function POSPage() {
                 onClick={handleShiftSubmit}
                 className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black py-3 rounded-xl text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition-all"
               >
-                {shiftAction === "OPEN" ? "تأكيد وبدء الوردية" : "تأكيد وتقفيل الوردية"}
+                {shiftAction === "OPEN" ? "تأكيد وبدء الوردية ✨" : "🔒 تأكيد تقفيل الوردية وإرسال التقرير لمحمد أشرف 🖨️"}
               </button>
               <button
                 onClick={() => setShowShiftModal(false)}
@@ -1506,6 +1632,255 @@ export default function POSPage() {
                 إلغاء
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Quick Add Product & Size Selector Modal ── */}
+      {selectedProductForQuickAdd && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-150">
+          <div className="bg-[#121218] border border-amber-500/40 rounded-3xl p-6 w-full max-w-md shadow-2xl text-white space-y-4">
+            <div className="flex items-start justify-between pb-3 border-b border-white/10">
+              <div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-mono font-bold">
+                  كود الصنف: {selectedProductForQuickAdd.sku}
+                </span>
+                <h3 className="font-black text-base text-white mt-1">
+                  {selectedProductForQuickAdd.nameAr}
+                </h3>
+                <div className="text-lg font-black text-emerald-400 font-mono mt-1">
+                  {selectedProductForQuickAdd.basePrice} <span className="text-xs text-white/50 font-normal">ج.م</span>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedProductForQuickAdd(null)}
+                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/70 flex items-center justify-center text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-amber-400 block">
+                اختر المقاس لإضافته فوراً للفاتورة:
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {selectedProductForQuickAdd.variants?.map((v: any) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      addVariantToCart({
+                        variantId: v.id,
+                        productId: selectedProductForQuickAdd.id,
+                        name: selectedProductForQuickAdd.nameAr,
+                        color: v.color,
+                        size: v.size,
+                        barcode: v.barcode,
+                        unitPrice: v.priceOverride || selectedProductForQuickAdd.basePrice,
+                        unitCost: v.costPriceOverride || selectedProductForQuickAdd.costPrice,
+                        quantity: 1,
+                      });
+                      playBeep(880, 0.1);
+                      showToast(`تمت إضافة: ${selectedProductForQuickAdd.nameAr} (مقاس ${v.size}) للفاتورة ✅`, "success");
+                      setSelectedProductForQuickAdd(null);
+                    }}
+                    className="p-3 bg-white/5 hover:bg-amber-500 hover:text-black border border-white/15 hover:border-amber-400 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all group active:scale-95 shadow-sm"
+                  >
+                    <span className="text-base font-black font-mono group-hover:text-black text-white">
+                      {v.size}
+                    </span>
+                    <span className="text-[10px] text-white/50 group-hover:text-black/70 font-mono">
+                      {v.color || "افتراضي"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              onClick={() => setSelectedProductForQuickAdd(null)}
+              className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-xs font-bold transition-all"
+            >
+              إلغاء والرجوع
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Closed Shift Z-Report Thermal Preview & WhatsApp Share Modal ── */}
+      {closedZReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto">
+          <div className="bg-[#121218] border border-amber-500/40 rounded-3xl p-6 w-full max-w-lg shadow-2xl text-white space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-xl font-black">
+                  🔒
+                </div>
+                <div>
+                  <h3 className="font-black text-base text-white">تقرير إقفال الوردية (Z-REPORT)</h3>
+                  <p className="text-[11px] text-[#00ff66]">
+                    ✅ تم إرسال الإشعار والتنبيه فوراً لموبايل م / محمد أشرف
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setClosedZReport(null)}
+                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/70 flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Printable Thermal Receipt Card */}
+            <div id="z-report-printable" className="bg-white text-black p-5 rounded-2xl shadow-inner font-mono text-xs space-y-3 border border-amber-500/20">
+              <div className="text-center space-y-1 pb-2 border-b-2 border-dashed border-gray-400">
+                <div className="font-black text-base tracking-wider font-['Cairo']">BAZAAR CASUAL WEAR VIP</div>
+                <div className="text-[11px] text-gray-700 font-['Cairo']">{closedZReport.branchName}</div>
+                <div className="text-[10px] text-gray-600 font-bold">تقرير إقفال الوردية والتصفية اليومية (Z-REPORT)</div>
+                <div className="text-[10px] text-gray-500">رقم الوردية: {closedZReport.shiftNumber}</div>
+              </div>
+
+              <div className="space-y-1 text-[11px] font-['Cairo']">
+                <div className="flex justify-between">
+                  <span>الكاشير المسؤول:</span>
+                  <span className="font-bold">{closedZReport.cashierName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>بداية الوردية:</span>
+                  <span>{new Date(closedZReport.startTime).toLocaleTimeString("ar-EG")}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>إقفال الوردية:</span>
+                  <span>{new Date(closedZReport.endTime).toLocaleTimeString("ar-EG")}</span>
+                </div>
+              </div>
+
+              <div className="border-t-2 border-dashed border-gray-400 pt-2 space-y-1 font-['Cairo']">
+                <div className="flex justify-between font-black text-sm">
+                  <span>إجمالي المبيعات:</span>
+                  <span className="font-mono">{closedZReport.totalSales?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                <div className="flex justify-between text-gray-700 text-[11px]">
+                  <span>عدد الفواتير المنفذة:</span>
+                  <span>{closedZReport.invoicesCount} فاتورة</span>
+                </div>
+                <div className="flex justify-between text-gray-700 text-[11px]">
+                  <span>إجمالي عدد القطع المباعة:</span>
+                  <span>{closedZReport.totalPieces} قطعة</span>
+                </div>
+              </div>
+
+              <div className="border-t-2 border-dashed border-gray-400 pt-2 space-y-1 font-['Cairo']">
+                <div className="font-bold text-[11px] text-gray-800">تفاصيل السداد والتحصيل:</div>
+                <div className="flex justify-between text-[11px]">
+                  <span>• نقدي (Cash):</span>
+                  <span className="font-mono font-bold">{closedZReport.cashSales?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span>• فيزا (Visa):</span>
+                  <span className="font-mono font-bold">{closedZReport.visaSales?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span>• إنستاباي (InstaPay):</span>
+                  <span className="font-mono font-bold">{closedZReport.instapaySales?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                {closedZReport.vodafoneSales > 0 && (
+                  <div className="flex justify-between text-[11px]">
+                    <span>• فودافون كاش:</span>
+                    <span className="font-mono font-bold">{closedZReport.vodafoneSales?.toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t-2 border-dashed border-gray-400 pt-2 space-y-1 font-['Cairo']">
+                <div className="font-bold text-[11px] text-gray-800">حركة عهدة الدرج والكاش:</div>
+                <div className="flex justify-between text-[11px]">
+                  <span>العهدة الافتتاحية:</span>
+                  <span className="font-mono">{closedZReport.openingCash?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                <div className="flex justify-between text-[11px]">
+                  <span>الكاش المتوقع بالدرج:</span>
+                  <span className="font-mono">{closedZReport.expectedCash?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                <div className="flex justify-between text-[11px] font-bold">
+                  <span>الكاش الفعلي بعد الجرد:</span>
+                  <span className="font-mono">{closedZReport.actualCash?.toLocaleString("ar-EG")} ج.م</span>
+                </div>
+                <div className="flex justify-between text-[11px] font-black border-t border-gray-300 pt-1">
+                  <span>الفارق المالي:</span>
+                  <span className={closedZReport.cashDifference < 0 ? "text-red-600" : closedZReport.cashDifference > 0 ? "text-blue-600" : "text-green-700"}>
+                    {closedZReport.diffText}
+                  </span>
+                </div>
+              </div>
+
+              {closedZReport.notes && (
+                <div className="border-t-2 border-dashed border-gray-400 pt-2 text-[10px] text-gray-700 font-['Cairo']">
+                  <span className="font-bold">ملاحظات:</span> {closedZReport.notes}
+                </div>
+              )}
+
+              <div className="border-t-2 border-dashed border-gray-400 pt-3 text-center text-[10px] text-gray-600 font-['Cairo']">
+                <div>تم الإقفال بنجاح وإرسال التقرير للإدارة</div>
+                <div className="text-[9px] text-gray-400 mt-0.5">توقيع الكاشير: ____________________</div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                onClick={() => {
+                  window.print();
+                }}
+                className="py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+              >
+                <Printer size={16} />
+                <span>طباعة التقرير الحراري 🖨️</span>
+              </button>
+
+              <a
+                href={`https://wa.me/201008038041?text=${encodeURIComponent(
+                  `🔒 *تقرير إقفال الوردية والتصفية اليومية (Z-REPORT)*\n` +
+                  `━━━━━━━━━━━━━━━━━━\n` +
+                  `🏪 *الفرع:* ${closedZReport.branchName}\n` +
+                  `👤 *الكاشير:* ${closedZReport.cashierName}\n` +
+                  `🔢 *رقم الوردية:* ${closedZReport.shiftNumber}\n` +
+                  `⏰ *تاريخ الإقفال:* ${new Date(closedZReport.endTime).toLocaleString("ar-EG")}\n` +
+                  `━━━━━━━━━━━━━━━━━━\n` +
+                  `📊 *إجمالي المبيعات:* ${closedZReport.totalSales?.toLocaleString("ar-EG")} ج.م\n` +
+                  `🧾 *عدد الفواتير:* ${closedZReport.invoicesCount} فاتورة (${closedZReport.totalPieces} قطعة)\n` +
+                  `━━━━━━━━━━━━━━━━━━\n` +
+                  `💳 *تفاصيل السداد:*\n` +
+                  `• نقدي (Cash): ${closedZReport.cashSales?.toLocaleString("ar-EG")} ج.م\n` +
+                  `• فيزا (Visa): ${closedZReport.visaSales?.toLocaleString("ar-EG")} ج.م\n` +
+                  `• إنستاباي: ${closedZReport.instapaySales?.toLocaleString("ar-EG")} ج.م\n` +
+                  `━━━━━━━━━━━━━━━━━━\n` +
+                  `💰 *حركة عهدة الدرج:*\n` +
+                  `• العهدة الافتتاحية: ${closedZReport.openingCash?.toLocaleString("ar-EG")} ج.م\n` +
+                  `• المتوقع بالدرج: ${closedZReport.expectedCash?.toLocaleString("ar-EG")} ج.م\n` +
+                  `• الفعلي بعد الجرد: ${closedZReport.actualCash?.toLocaleString("ar-EG")} ج.م\n` +
+                  `• النتيجة المالية: *${closedZReport.diffText}*\n` +
+                  (closedZReport.notes ? `📝 *ملاحظات:* ${closedZReport.notes}\n` : "") +
+                  `━━━━━━━━━━━━━━━━━━\n` +
+                  `✅ تم الإقفال وجرد الخزينة بنجاح.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-black text-xs shadow-lg shadow-green-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+              >
+                <MessageCircle size={16} />
+                <span>إرسال لواتساب محمد أشرف 📲</span>
+              </a>
+            </div>
+
+            <button
+              onClick={() => setClosedZReport(null)}
+              className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-xs font-bold transition-all"
+            >
+              إغلاق والعودة لنقطة البيع
+            </button>
           </div>
         </div>
       )}
