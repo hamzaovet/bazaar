@@ -38,6 +38,7 @@ import {
 import { useToast } from "@/components/Toast";
 import Link from "next/link";
 import PrintThermalReceipt from "@/components/PrintThermalReceipt";
+import AIInvoiceScanner from "@/components/AIInvoiceScanner";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -60,7 +61,7 @@ export default function MohamedAshrafExecutivePage() {
   const [authenticating, setAuthenticating] = useState<boolean>(false);
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<"purchases" | "discounts" | "settings" | "pricing" | "alerts">("purchases");
+  const [activeTab, setActiveTab] = useState<"ai_scanner" | "purchases" | "discounts" | "settings" | "pricing" | "alerts">("purchases");
   const [loading, setLoading] = useState<boolean>(false);
 
   // Stats Data
@@ -894,6 +895,7 @@ export default function MohamedAshrafExecutivePage() {
       {/* ── Sub Tabs Navigation ── */}
       <div className="flex items-center gap-2 border-b border-white/10 pb-2 overflow-x-auto no-scrollbar">
         {[
+          { id: "ai_scanner", label: "🤖 مسح فاتورة بالذكاء الاصطناعي (Gemini Vision)", icon: Sparkles },
           { id: "purchases", label: "📦 الفاتورة المعتمدة وحساب المورد", icon: Truck },
           { id: "discounts", label: "👑 سجل خصومات ومسحوبات محمد أشرف", icon: Crown },
           { id: "settings", label: "🔒 منظومة الفصال والأكواد السرية", icon: Percent },
@@ -925,10 +927,42 @@ export default function MohamedAshrafExecutivePage() {
       </div>
 
       {/* ═══════════════════════════════════════════════════════════
+          TAB 0: AI INVOICE SCANNER (GEMINI VISION)
+      ═══════════════════════════════════════════════════════════ */}
+      {activeTab === "ai_scanner" && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <AIInvoiceScanner
+            onSuccess={() => {
+              fetchDashboardData();
+            }}
+          />
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════
           TAB 1: PURCHASES & SUPPLIER DEBT TRACKER
       ═══════════════════════════════════════════════════════════ */}
       {activeTab === "purchases" && (
         <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Quick AI Action Banner */}
+          <div className="p-4 bg-gradient-to-r from-amber-500/20 via-amber-600/10 to-[#121218] border border-amber-500/30 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0">
+                <Sparkles size={20} />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-white">إدراج فاتورة توريد جديدة بالذكاء الاصطناعي</h4>
+                <p className="text-xs text-white/60">ارفع صورة الفاتورة (مكتوبة يدوياً أو مطبوعة) وسيتم استخراج الأصناف والكميات وأسعار التكلفة والمورد وتوزيعها على الفرع فوراً.</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setActiveTab("ai_scanner")}
+              className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs rounded-xl shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center gap-2 whitespace-nowrap"
+            >
+              <Sparkles size={14} />
+              <span>فحص فاتورة الآن 🚀</span>
+            </button>
+          </div>
           {/* Audit Verification Card */}
           <div className="p-6 bg-[#121218] border border-white/10 rounded-3xl space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
