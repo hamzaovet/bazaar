@@ -30,9 +30,14 @@ import {
   BellRing,
   Smartphone,
   Volume2,
+  Receipt,
+  MessageCircle,
+  Share2,
+  Eye,
 } from "lucide-react";
 import { useToast } from "@/components/Toast";
 import Link from "next/link";
+import PrintThermalReceipt from "@/components/PrintThermalReceipt";
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -88,6 +93,72 @@ export default function MohamedAshrafExecutivePage() {
   const [isPushSubscribed, setIsPushSubscribed] = useState<boolean>(false);
   const [subscribingPush, setSubscribingPush] = useState<boolean>(false);
   const [testingPush, setTestingPush] = useState<boolean>(false);
+
+  // Alert Invoice Inspection State
+  const [selectedInvoiceDetails, setSelectedInvoiceDetails] = useState<any | null>(null);
+  const [loadingInvoice, setLoadingInvoice] = useState<boolean>(false);
+  const [showReceiptForInvoice, setShowReceiptForInvoice] = useState<any | null>(null);
+
+  // Handle clicking an alert to open the full invoice
+  const handleAlertClick = async (alert: any) => {
+    let invNumber = "";
+    let alertData: any = null;
+
+    if (alert.data) {
+      try {
+        alertData = typeof alert.data === "string" ? JSON.parse(alert.data) : alert.data;
+        invNumber = alertData?.invoiceNumber || alertData?.invoiceId || "";
+      } catch (e) {}
+    }
+
+    if (!invNumber && alert.message) {
+      const match = alert.message.match(/#(BAZ-[\w\-]+)/i) || alert.title?.match(/#(BAZ-[\w\-]+)/i);
+      if (match) invNumber = match[1];
+    }
+
+    if (!invNumber) {
+      return;
+    }
+
+    try {
+      setLoadingInvoice(true);
+      const res = await fetch(`/api/invoices?invoiceNumber=${invNumber}`);
+      const data = await res.json();
+      if (data.invoice) {
+        setSelectedInvoiceDetails(data.invoice);
+      } else if (alertData && (alertData.finalTotal || alertData.items)) {
+        setSelectedInvoiceDetails({
+          invoiceNumber: invNumber,
+          finalTotal: alertData.finalTotal,
+          subTotal: alertData.subtotal,
+          cashierDiscount: alertData.cashierDiscount,
+          ownerDiscount: alertData.ownerDiscount,
+          discountAmount: alertData.totalDiscount,
+          paymentMethod: alertData.paymentMethod,
+          createdAt: alert.createdAt,
+          branch: { name: alertData.branchName },
+          cashierUser: { name: alertData.cashierName },
+          customerName: alertData.customerName,
+          customerPhone: alertData.customerPhone,
+          lines: alertData.items?.map((it: any) => ({
+            productName: it.name,
+            color: it.color,
+            size: it.size,
+            quantity: it.quantity,
+            unitPrice: it.unitPrice,
+            total: it.total,
+          })) || [],
+        });
+      } else {
+        showToast("لم يتم العثور على الفاتورة في السجل", "error");
+      }
+    } catch (e) {
+      console.error(e);
+      showToast("خطأ أثناء تحميل تفاصيل الفاتورة", "error");
+    } finally {
+      setLoadingInvoice(false);
+    }
+  };
 
   // Play Crisp VIP Chime Sound
   const playChimeSound = () => {
@@ -1517,40 +1588,60 @@ export default function MohamedAshrafExecutivePage() {
                   لا توجد تنبيهات حالية في السجل
                 </div>
               ) : (
-                stats.alerts.map((alert: any) => (
-                  <div
-                    key={alert.id}
-                    className={`p-4 rounded-2xl border transition-all space-y-2 ${
-                      !alert.isRead
-                        ? "bg-amber-500/10 border-amber-500/40"
-                        : "bg-white/5 border-white/5 opacity-80"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">
-                          {alert.type?.includes("SHIFT")
-                            ? "🔒"
-                            : alert.type?.includes("OWNER")
-                            ? "👑"
-                            : alert.type?.includes("BARGAIN")
-                            ? "🏷️"
-                            : alert.type?.includes("BOOKING")
-                            ? "📦"
-                            : alert.type?.includes("SALE")
-                            ? "🛍️"
-                            : "🔔"}
+                stats.alerts.map((alert: any) => {
+                  const hasInvoice = alert.message?.includes("#BAZ-") || alert.title?.includes("#BAZ-") || alert.data?.includes("BAZ-") || alert.type?.includes("SALE") || alert.type?.includes("DISCOUNT");
+                  return (
+                    <div
+                      key={alert.id}
+                      onClick={() => {
+                        if (hasInvoice) handleAlertClick(alert);
+                      }}
+                      className={`p-4 rounded-2xl border transition-all space-y-2 group ${
+                        hasInvoice ? "cursor-pointer hover:border-amber-400 hover:bg-amber-500/10 active:scale-[0.99]" : ""
+                      } ${
+                        !alert.isRead
+                          ? "bg-amber-500/10 border-amber-500/40"
+                          : "bg-white/5 border-white/5 opacity-80"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">
+                            {alert.type?.includes("SHIFT")
+                              ? "🔒"
+                              : alert.type?.includes("OWNER")
+                              ? "👑"
+                              : alert.type?.includes("BARGAIN")
+                              ? "🏷️"
+                              : alert.type?.includes("BOOKING")
+                              ? "📦"
+                              : alert.type?.includes("SALE")
+                              ? "🛍️"
+                              : "🔔"}
+                          </span>
+                          <h4 className="font-bold text-white text-sm">{alert.title}</h4>
+                        </div>
+                        <span className="text-[11px] text-white/40 font-mono">
+                          {new Date(alert.createdAt).toLocaleString("ar-EG")}
                         </span>
-                        <h4 className="font-bold text-white text-sm">{alert.title}</h4>
                       </div>
-                      <span className="text-[11px] text-white/40 font-mono">
-                        {new Date(alert.createdAt).toLocaleString("ar-EG")}
-                      </span>
-                    </div>
 
-                    <p className="text-xs text-white/80 leading-relaxed pr-6 whitespace-pre-line font-['Cairo']">{alert.message}</p>
-                  </div>
-                ))
+                      <p className="text-xs text-white/80 leading-relaxed pr-6 whitespace-pre-line font-['Cairo']">{alert.message}</p>
+
+                      {hasInvoice && (
+                        <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-amber-400/90 font-bold group-hover:text-amber-300">
+                          <span className="flex items-center gap-1.5">
+                            <Eye size={13} />
+                            <span>اضغط هنا لعرض تفاصيل الفاتورة كاملة والقطع المباعة 👈</span>
+                          </span>
+                          <span className="text-[11px] font-mono text-white/40">
+                            {loadingInvoice ? "جاري الفتح..." : "عرض الفاتورة 👁️"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
@@ -1637,6 +1728,174 @@ export default function MohamedAshrafExecutivePage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── Executive Invoice Inspection Modal for Mohamed Ashraf ── */}
+      {selectedInvoiceDetails && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto">
+          <div className="bg-[#121218] border border-amber-500/40 rounded-3xl p-6 w-full max-w-lg shadow-2xl text-white space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#0a0a0f] border-2 border-[#d4af37] flex items-center justify-center text-xl text-[#ffb703] font-serif font-black shadow-lg relative">
+                  B
+                  <span className="absolute -top-1.5 -right-1.5 text-xs">👑</span>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
+                      فاتورة مبيعات معتمدة ✅
+                    </span>
+                    <span className="text-white/40 text-xs">•</span>
+                    <span className="text-xs text-white/60 font-mono">
+                      {new Date(selectedInvoiceDetails.createdAt || Date.now()).toLocaleTimeString("ar-EG")}
+                    </span>
+                  </div>
+                  <h3 className="font-black text-lg text-white font-mono mt-0.5">
+                    {selectedInvoiceDetails.invoiceNumber}
+                  </h3>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedInvoiceDetails(null)}
+                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/70 flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Meta Strip: Branch, Cashier, Customer */}
+            <div className="p-3.5 bg-black/40 border border-white/5 rounded-2xl text-xs space-y-2 font-['Cairo']">
+              <div className="flex justify-between">
+                <span className="text-white/50">الفرع:</span>
+                <span className="font-bold text-white">
+                  {selectedInvoiceDetails.branch?.name || "فرع عباس العقاد الرئيسي"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/50">الكاشير المسؤول:</span>
+                <span className="font-bold text-white">
+                  {selectedInvoiceDetails.cashierUser?.name || selectedInvoiceDetails.user?.name || "كاشير الصالة"}
+                </span>
+              </div>
+              {(selectedInvoiceDetails.customer?.name || selectedInvoiceDetails.customerName) && (
+                <div className="flex justify-between items-center border-t border-white/10 pt-1.5">
+                  <span className="text-white/50">العميل:</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-white">
+                      {selectedInvoiceDetails.customer?.name || selectedInvoiceDetails.customerName}
+                    </span>
+                    {(selectedInvoiceDetails.customer?.phone || selectedInvoiceDetails.customerPhone) && (
+                      <a
+                        href={`https://wa.me/2${(selectedInvoiceDetails.customer?.phone || selectedInvoiceDetails.customerPhone).replace(/\D/g, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1 rounded bg-[#25D366]/20 text-[#25D366] hover:bg-[#25D366]/30 text-[10px] font-bold flex items-center gap-1 px-2 transition-all"
+                      >
+                        <MessageCircle size={11} />
+                        <span>واتساب</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Items Table */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-amber-400">محتويات الفاتورة والقطع المباعة:</h4>
+              <div className="bg-black/50 border border-white/10 rounded-2xl p-3 max-h-52 overflow-y-auto space-y-2">
+                {selectedInvoiceDetails.lines?.map((line: any, idx: number) => {
+                  const name = line.variant?.product?.nameAr || line.productName || line.name || "قطعة كاجوال";
+                  const size = line.variant?.size || line.size || "";
+                  const color = line.variant?.color || line.color || "";
+                  const qty = line.quantity || 1;
+                  const price = line.unitPrice || 0;
+                  const total = line.total ?? (qty * price);
+                  return (
+                    <div key={idx} className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-b-0">
+                      <div>
+                        <div className="font-bold text-white">{name}</div>
+                        <div className="text-[10px] text-white/50">
+                          {color ? `${color} • ` : ""}{size ? `مقاس ${size} • ` : ""}السعر: {price.toLocaleString("ar-EG")} ج
+                        </div>
+                      </div>
+                      <div className="text-left font-mono">
+                        <span className="text-amber-400 font-bold">{total.toLocaleString("ar-EG")} ج.م</span>
+                        <div className="text-[10px] text-white/40">× {qty} قطعة</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Financial Breakdown */}
+            <div className="p-3.5 bg-black/50 border border-amber-500/20 rounded-2xl text-xs space-y-1.5 font-mono">
+              <div className="flex justify-between text-white/70">
+                <span className="font-['Cairo']">المجموع الفرعي:</span>
+                <span>{Number(selectedInvoiceDetails.subTotal ?? selectedInvoiceDetails.subtotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
+              </div>
+              {selectedInvoiceDetails.cashierDiscount > 0 && (
+                <div className="flex justify-between text-white/70">
+                  <span className="font-['Cairo']">خصم الكاشير (5%):</span>
+                  <span>-{Number(selectedInvoiceDetails.cashierDiscount).toLocaleString("ar-EG")} ج.م</span>
+                </div>
+              )}
+              {selectedInvoiceDetails.ownerDiscount > 0 && (
+                <div className="flex justify-between text-amber-300 font-bold bg-amber-500/10 px-2 py-0.5 rounded">
+                  <span className="font-['Cairo']">خصم خاص وتكريم م/ محمد أشرف 👑:</span>
+                  <span>-{Number(selectedInvoiceDetails.ownerDiscount).toLocaleString("ar-EG")} ج.م</span>
+                </div>
+              )}
+              {selectedInvoiceDetails.discountAmount > 0 && (
+                <div className="flex justify-between text-red-400 font-bold">
+                  <span className="font-['Cairo']">إجمالي وفر العميل:</span>
+                  <span>-{Number(selectedInvoiceDetails.discountAmount).toLocaleString("ar-EG")} ج.م</span>
+                </div>
+              )}
+              <div className="flex justify-between text-base font-black text-[#00ff66] border-t border-white/10 pt-1.5">
+                <span className="font-['Cairo'] text-sm text-white">الصافي المدفوع:</span>
+                <span>{Number(selectedInvoiceDetails.finalTotal ?? selectedInvoiceDetails.netTotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
+              </div>
+              <div className="flex justify-between text-[11px] text-white/50 pt-0.5">
+                <span className="font-['Cairo']">طريقة الدفع:</span>
+                <span className="font-bold text-white font-['Cairo']">
+                  {selectedInvoiceDetails.paymentMethod === "cash" ? "نقداً (كاش بالدرج)" : selectedInvoiceDetails.paymentMethod === "visa" ? "فيزا / بطاقة" : "إنستاباي"}
+                </span>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <button
+                onClick={() => {
+                  setShowReceiptForInvoice(selectedInvoiceDetails);
+                  setSelectedInvoiceDetails(null);
+                }}
+                className="py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white font-black text-xs shadow-lg active:scale-95 transition-all flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle size={15} />
+                <span>إرسال الريسيت لواتساب 📲</span>
+              </button>
+
+              <button
+                onClick={() => setSelectedInvoiceDetails(null)}
+                className="py-3 px-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs active:scale-95 transition-all"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Direct Digital Thermal Receipt Modal from Ashraf Vault ── */}
+      {showReceiptForInvoice && (
+        <PrintThermalReceipt
+          invoice={showReceiptForInvoice}
+          onClose={() => setShowReceiptForInvoice(null)}
+        />
       )}
 
       {/* ── Quick Footer Links ── */}

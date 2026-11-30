@@ -47,10 +47,11 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
   const width = 600; // High resolution width
   const pad = 30;
 
+  const lines = invoice.lines || [];
   // Calculate dynamic height based on lines count
-  const baseHeight = 580;
-  const itemRowHeight = 42;
-  const itemsHeight = invoice.lines.length * itemRowHeight;
+  const baseHeight = 640;
+  const itemRowHeight = 44;
+  const itemsHeight = lines.length * itemRowHeight;
   const totalHeight = baseHeight + itemsHeight;
 
   const canvas = document.createElement("canvas");
@@ -70,32 +71,61 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
   ctx.fillRect(0, 0, width, totalHeight);
 
   // 2. Top Header Bar (Gold / Dark Theme)
+  const headerHeight = 165;
   const headerGrad = ctx.createLinearGradient(0, 0, width, 0);
-  headerGrad.addColorStop(0, "#0c0c14");
-  headerGrad.addColorStop(0.5, "#1b1811");
-  headerGrad.addColorStop(1, "#0c0c14");
+  headerGrad.addColorStop(0, "#08080d");
+  headerGrad.addColorStop(0.5, "#18140c");
+  headerGrad.addColorStop(1, "#08080d");
   ctx.fillStyle = headerGrad;
-  ctx.fillRect(0, 0, width, 120);
+  ctx.fillRect(0, 0, width, headerHeight);
 
   // Gold accent line under header
   ctx.fillStyle = "#ffb703";
-  ctx.fillRect(0, 117, width, 3);
+  ctx.fillRect(0, headerHeight - 3, width, 3);
+
+  // Luxury "B" Emblem
+  const emblemX = width / 2;
+  const emblemY = 44;
+  const emblemR = 24;
+
+  ctx.save();
+  // Outer gold circle
+  ctx.beginPath();
+  ctx.arc(emblemX, emblemY, emblemR, 0, Math.PI * 2);
+  ctx.fillStyle = "#0c0a06";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#d4af37";
+  ctx.stroke();
+
+  // Little Crown
+  ctx.font = "14px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("👑", emblemX + 16, emblemY - 14);
+
+  // Letter B
+  ctx.fillStyle = "#ffb703";
+  ctx.font = "900 26px 'Playfair Display', Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("B", emblemX, emblemY + 1);
+  ctx.restore();
 
   // Brand Name
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 32px 'Cairo', 'Segoe UI', Arial, sans-serif";
+  ctx.font = "bold 22px 'Cairo', 'Segoe UI', Arial, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("BAZAAR", width / 2, 50);
+  ctx.fillText("BAZAAR CASUAL WEAR VIP", width / 2, 100);
 
   ctx.fillStyle = "#ffb703";
-  ctx.font = "bold 16px 'Cairo', 'Segoe UI', Arial, sans-serif";
-  ctx.fillText("بازار كاجوال وير • ملابس شبابية وكاجوال راقية", width / 2, 80);
+  ctx.font = "bold 13px 'Cairo', 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("فرع عباس العقاد الرئيسي • ملابس شبابية راقية", width / 2, 126);
 
-  ctx.fillStyle = "#999999";
-  ctx.font = "12px 'Cairo', 'Segoe UI', Arial, sans-serif";
-  ctx.fillText("فاتورة مبيعات ضريبية مبسطة (Sales Receipt)", width / 2, 102);
+  ctx.fillStyle = "#aaaaaa";
+  ctx.font = "11px 'Cairo', 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("خدمة العملاء والشكاوى: 01008038041", width / 2, 146);
 
-  let curY = 145;
+  let curY = 180;
 
   // 3. Branch & Invoice Meta Box
   ctx.fillStyle = "#f8f9fa";
@@ -217,7 +247,8 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
     ctx.fillText(`${line.unitPrice} ج`, pad + 115, curY + 24);
 
     // Line Total
-    const lineTotal = (line.quantity * line.unitPrice).toFixed(0);
+    const lineTotalVal = (line as any).total ?? (line.quantity * (line.unitPrice || 0));
+    const lineTotal = Number(lineTotalVal).toFixed(0);
     ctx.textAlign = "left";
     ctx.fillStyle = "#111111";
     ctx.font = "bold 13px 'Cairo', Arial, sans-serif";
@@ -239,12 +270,13 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
   let sumY = curY + 26;
 
   // Subtotal
+  const subTotalVal = (invoice as any).subTotal ?? invoice.subtotal ?? 0;
   ctx.textAlign = "right";
   ctx.fillStyle = "#555555";
   ctx.font = "13px 'Cairo', 'Segoe UI', Arial, sans-serif";
   ctx.fillText("المجموع الفرعي:", width - pad - 20, sumY);
   ctx.textAlign = "left";
-  ctx.fillText(`${invoice.subtotal} ج.م`, pad + 20, sumY);
+  ctx.fillText(`${Number(subTotalVal).toLocaleString("ar-EG")} ج.م`, pad + 20, sumY);
 
   // Cashier Discount
   if (invoice.cashierDiscount && invoice.cashierDiscount > 0) {
@@ -254,7 +286,7 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
     ctx.font = "12px 'Cairo', 'Segoe UI', Arial, sans-serif";
     ctx.fillText("خصم الكاشير المعتمد:", width - pad - 20, sumY);
     ctx.textAlign = "left";
-    ctx.fillText(`-${invoice.cashierDiscount} ج.م`, pad + 20, sumY);
+    ctx.fillText(`-${Number(invoice.cashierDiscount).toLocaleString("ar-EG")} ج.م`, pad + 20, sumY);
   }
 
   // Mohamed Ashraf VIP Discount
@@ -265,7 +297,7 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
     ctx.font = "bold 12px 'Cairo', 'Segoe UI', Arial, sans-serif";
     ctx.fillText("خصم خاص م/ محمد أشرف 👑:", width - pad - 20, sumY);
     ctx.textAlign = "left";
-    ctx.fillText(`-${invoice.ownerDiscount} ج.م`, pad + 20, sumY);
+    ctx.fillText(`-${Number(invoice.ownerDiscount).toLocaleString("ar-EG")} ج.م`, pad + 20, sumY);
   }
 
   // Total Savings / Direct Discount
@@ -276,7 +308,7 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
     ctx.font = "bold 13px 'Cairo', 'Segoe UI', Arial, sans-serif";
     ctx.fillText("إجمالي وفر العميل:", width - pad - 20, sumY);
     ctx.textAlign = "left";
-    ctx.fillText(`-${invoice.discountAmount} ج.م`, pad + 20, sumY);
+    ctx.fillText(`-${Number(invoice.discountAmount).toLocaleString("ar-EG")} ج.م`, pad + 20, sumY);
   }
 
   sumY += 28;
@@ -288,6 +320,7 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
   ctx.lineTo(width - pad - 15, sumY - 14);
   ctx.stroke();
 
+  const finalTotalVal = (invoice as any).finalTotal ?? invoice.netTotal ?? subTotalVal;
   ctx.textAlign = "right";
   ctx.fillStyle = "#0c0c14";
   ctx.font = "bold 17px 'Cairo', 'Segoe UI', Arial, sans-serif";
@@ -296,7 +329,7 @@ export async function generateReceiptImageBlob(invoice: ReceiptData, customPolic
   ctx.textAlign = "left";
   ctx.fillStyle = "#d90429";
   ctx.font = "bold 20px 'Cairo', Arial, sans-serif";
-  ctx.fillText(`${invoice.netTotal} ج.م`, pad + 20, sumY + 8);
+  ctx.fillText(`${Number(finalTotalVal).toLocaleString("ar-EG")} ج.م`, pad + 20, sumY + 8);
 
   curY += summaryBoxH + 20;
 

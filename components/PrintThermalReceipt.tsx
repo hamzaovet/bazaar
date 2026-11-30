@@ -86,9 +86,14 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
         phone = "2" + phone;
       }
 
-      const totalVal = invoice.netTotal || 0;
+      const totalVal = invoice.finalTotal ?? invoice.netTotal ?? invoice.subTotal ?? 0;
       const text = encodeURIComponent(
-        `مرحباً بك في بازار كاجوال وير (BAZAAR)! 🛍️✨\nتم تجهيز فاتورة مشترياتك رقم (${invoice.invoiceNumber}) بإجمالي: ${totalVal} ج.م.\nتم حفظ وتنزيل صورة الفاتورة الرسمية، ويمكنك الاحتفاظ بها لسياسة الاستبدال والاسترجاع (14 يوماً).\nسعدنا بزيارتكم!`
+        `أهلاً بك في بازار كاجوال وير (BAZAAR VIP) 🛍️👑\n` +
+        `تم إصدار فاتورة مشترياتك رقم: (${invoice.invoiceNumber})\n` +
+        `بإجمالي صافي: ${Number(totalVal).toLocaleString("ar-EG")} ج.م.\n\n` +
+        `📸 تم تجهيز صورة الفاتورة الرسمية للاحتفاظ بها.\n` +
+        `🏷️ سياسة الاستبدال والاسترجاع: 14 يوماً بأصل الفاتورة والتيكت بحالته الأصلية.\n` +
+        `سعدنا جداً بزيارتكم في فرع عباس العقاد!`
       );
 
       window.open(`https://wa.me/${phone}?text=${text}`, "_blank");
@@ -323,55 +328,70 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
               </div>
 
               {/* Realistic Thermal Receipt Paper Box */}
-              <div className="bg-[#242430] p-4 rounded-2xl flex flex-col items-center justify-center shadow-inner relative max-h-[500px] overflow-y-auto">
+              <div className="bg-[#1c1c28] p-4 rounded-2xl flex flex-col items-center justify-start shadow-inner relative max-h-[520px] overflow-y-auto w-full">
                 <div
                   id="printable-receipt"
-                  className={`bg-white text-black p-4 rounded-xl shadow-2xl font-mono text-[11px] mx-auto border border-gray-300 leading-relaxed transition-all duration-200 ${
-                    paperWidth === "80mm" ? "w-[320px]" : "w-[250px]"
+                  className={`bg-white text-black p-4 sm:p-5 rounded-2xl shadow-2xl font-mono text-[11px] mx-auto border border-gray-300 leading-relaxed transition-all duration-200 ${
+                    paperWidth === "80mm" ? "w-[340px] max-w-full" : "w-[280px] max-w-full"
                   }`}
                   dir="rtl"
                 >
-                  {/* Header */}
+                  {/* Brand Luxury Logo & Header */}
                   {showStoreHeader && (
-                    <div className="text-center pb-2 border-b border-dashed border-gray-400">
-                      <h2 className="text-base font-black tracking-wider uppercase font-sans">
-                        BAZAAR CASUAL WEAR
-                      </h2>
-                      <p className="text-[11px] font-bold font-sans">بازار كاجوال وير • ملابس شبابي عصرية</p>
-                    </div>
-                  )}
+                    <div className="flex flex-col items-center justify-center pb-2.5 mb-2 border-b-2 border-dashed border-gray-400">
+                      {/* B Emblem */}
+                      <div className="relative mb-1">
+                        <div className="w-14 h-14 rounded-2xl bg-[#0a0a0f] border-2 border-[#d4af37] shadow-md flex items-center justify-center relative overflow-hidden">
+                          <span className="text-3xl font-black font-serif text-[#ffb703] tracking-tighter select-none">
+                            B
+                          </span>
+                        </div>
+                        {/* Little Crown on top right */}
+                        <div className="absolute -top-1.5 -right-1 text-xs select-none">
+                          👑
+                        </div>
+                      </div>
 
-                  {showBranchInfo && (
-                    <div className="text-center py-1.5 border-b border-dashed border-gray-300 text-[10px]">
-                      <p className="font-bold text-gray-800">{branch.name || "فرع عباس العقاد الرئيسي"}</p>
-                      <p className="text-[9px] text-gray-600">{branch.address || "مدينة نصر - القاهرة"}</p>
-                      <p className="text-[9.5px] font-bold text-gray-800">
-                        خدمة العملاء: {branch.phone || "01008038041"}
+                      <h2 className="text-sm font-black tracking-wider uppercase font-sans text-gray-950 mt-1">
+                        BAZAAR CASUAL WEAR VIP
+                      </h2>
+                      <p className="text-[11px] font-bold text-gray-800 font-sans">
+                        {branch.name || "فرع عباس العقاد الرئيسي"}
                       </p>
+                      {showBranchInfo && (
+                        <>
+                          <p className="text-[9.5px] text-gray-600 font-sans">
+                            {branch.address || "عباس العقاد، مدينة نصر، القاهرة"}
+                          </p>
+                          <p className="text-[10px] font-bold text-gray-900 font-mono mt-0.5">
+                            خدمة العملاء: {branch.phone || "01008038041"}
+                          </p>
+                        </>
+                      )}
                     </div>
                   )}
 
                   {/* Invoice Meta */}
-                  <div className="py-2 border-b border-dashed border-gray-400 text-[10px] space-y-0.5">
+                  <div className="py-2 border-b border-dashed border-gray-400 text-[10px] space-y-1">
                     <div className="flex justify-between">
-                      <span>رقم الفاتورة:</span>
-                      <span className="font-bold font-mono">{invoice.invoiceNumber || "INV-2026-0001"}</span>
+                      <span className="text-gray-600">رقم الفاتورة:</span>
+                      <span className="font-bold font-mono text-gray-950">{invoice.invoiceNumber || "INV-2026-0001"}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>التاريخ والوقت:</span>
-                      <span>{new Date(invoice.createdAt || Date.now()).toLocaleString("ar-EG")}</span>
+                      <span className="text-gray-600">التاريخ والوقت:</span>
+                      <span className="text-gray-900">{new Date(invoice.createdAt || Date.now()).toLocaleString("ar-EG")}</span>
                     </div>
-                    {showCashier && (invoice.user?.name || invoice.userName) && (
+                    {showCashier && (invoice.user?.name || invoice.userName || invoice.cashierUser?.name) && (
                       <div className="flex justify-between">
-                        <span>الكاشير:</span>
-                        <span className="font-bold">{invoice.user?.name || invoice.userName}</span>
+                        <span className="text-gray-600">الكاشير:</span>
+                        <span className="font-bold text-gray-950">{invoice.user?.name || invoice.userName || invoice.cashierUser?.name}</span>
                       </div>
                     )}
-                    {showCustomer && customer.name && (
-                      <div className="flex justify-between border-t border-dotted border-gray-300 pt-0.5">
-                        <span>العميل:</span>
-                        <span className="font-bold">
-                          {customer.name} {customer.phone ? `(${customer.phone})` : ""}
+                    {showCustomer && (customer.name || invoice.customerName) && (
+                      <div className="flex justify-between border-t border-dotted border-gray-300 pt-1">
+                        <span className="text-gray-600">العميل:</span>
+                        <span className="font-bold text-gray-950">
+                          {customer.name || invoice.customerName} {(customer.phone || invoice.customerPhone) ? `(${customer.phone || invoice.customerPhone})` : ""}
                         </span>
                       </div>
                     )}
@@ -379,12 +399,12 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
 
                   {/* Items Table */}
                   <div className="py-2 border-b border-dashed border-gray-400">
-                    <table className="w-full text-right text-[11px]">
+                    <table className="w-full text-right text-[11px] border-collapse">
                       <thead>
-                        <tr className="border-b border-gray-400 font-black text-[10px]">
-                          <th className="py-1">الصنف والمقاس</th>
-                          <th className="text-center py-1">العدد</th>
-                          <th className="text-left py-1">الإجمالي</th>
+                        <tr className="border-b border-gray-400 font-black text-[10px] text-gray-700">
+                          <th className="py-1 text-right">الصنف والمقاس</th>
+                          <th className="text-center py-1 w-10">العدد</th>
+                          <th className="text-left py-1 w-20">الإجمالي</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-dotted divide-gray-200">
@@ -396,16 +416,21 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
                             "قطعة كاجوال";
                           const color = line.variant?.color || line.color || "";
                           const size = line.variant?.size || line.size || "";
+                          const qty = line.quantity || 1;
+                          const price = line.unitPrice || 0;
+                          const total = line.total ?? (qty * price);
                           return (
-                            <tr key={idx} className="py-1">
-                              <td className="py-1 pr-1 font-semibold leading-tight font-sans">
-                                <div>{pName}</div>
-                                <div className="text-[9px] text-gray-600 font-normal font-mono">
-                                  {color} {size ? `• مقاس ${size}` : ""} • {line.unitPrice} ج
+                            <tr key={idx} className="py-1.5">
+                              <td className="py-1 pr-1 font-semibold leading-tight font-sans text-right">
+                                <div className="text-[11px] text-gray-950 font-bold">{pName}</div>
+                                <div className="text-[9.5px] text-gray-600 font-normal font-mono mt-0.5">
+                                  {color ? `${color} ` : ""}{size ? `• مقاس ${size} ` : ""}• {price.toLocaleString("ar-EG")} ج
                                 </div>
                               </td>
-                              <td className="text-center font-bold py-1 font-mono">{line.quantity}</td>
-                              <td className="text-left font-black py-1 font-mono">{line.subtotal} ج</td>
+                              <td className="text-center font-bold py-1 font-mono text-gray-950">{qty}</td>
+                              <td className="text-left font-black py-1 font-mono text-gray-950 whitespace-nowrap pl-1">
+                                {Number(total).toLocaleString("ar-EG")} ج
+                              </td>
                             </tr>
                           );
                         })}
@@ -416,35 +441,37 @@ export default function PrintThermalReceipt({ invoice, onClose }: ReceiptProps) 
                   {/* Totals */}
                   <div className="py-2 space-y-1 text-[11px] border-b border-dashed border-gray-400">
                     <div className="flex justify-between font-mono">
-                      <span>المجموع الفرعي:</span>
-                      <span>{invoice.subtotal} ج.م</span>
+                      <span className="text-gray-700">المجموع الفرعي:</span>
+                      <span className="font-bold">{Number(invoice.subTotal ?? invoice.subtotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
                     </div>
                     {/* Discount Details Breakdown */}
                     {invoice.cashierDiscount > 0 && (
                       <div className="flex justify-between text-gray-800 font-semibold font-mono text-[10px]">
                         <span>خصم الكاشير المعتمد:</span>
-                        <span>-{invoice.cashierDiscount} ج.م</span>
+                        <span>-{Number(invoice.cashierDiscount).toLocaleString("ar-EG")} ج.م</span>
                       </div>
                     )}
                     {invoice.ownerDiscount > 0 && (
-                      <div className="flex justify-between text-amber-800 font-bold font-mono text-[10px] bg-amber-50 px-1 rounded">
+                      <div className="flex justify-between text-amber-900 font-bold font-mono text-[10px] bg-amber-50 px-1 rounded">
                         <span>خصم خاص وتكريم م/ محمد أشرف 👑:</span>
-                        <span>-{invoice.ownerDiscount} ج.م</span>
+                        <span>-{Number(invoice.ownerDiscount).toLocaleString("ar-EG")} ج.م</span>
                       </div>
                     )}
                     {invoice.discountAmount > 0 && (
                       <div className="flex justify-between text-red-600 font-bold font-mono">
                         <span>إجمالي وفر العميل:</span>
-                        <span>-{invoice.discountAmount} ج.م</span>
+                        <span>-{Number(invoice.discountAmount).toLocaleString("ar-EG")} ج.م</span>
                       </div>
                     )}
-                    <div className="flex justify-between text-sm font-black border-t border-dotted border-gray-400 pt-1 font-mono">
+                    <div className="flex justify-between text-sm font-black border-t border-dotted border-gray-400 pt-1.5 font-mono text-black">
                       <span>الصافي المطلوب:</span>
-                      <span className="text-base font-black">{invoice.netTotal} ج.م</span>
+                      <span className="text-base font-black text-emerald-700">
+                        {Number(invoice.finalTotal ?? invoice.netTotal ?? invoice.subTotal ?? 0).toLocaleString("ar-EG")} ج.م
+                      </span>
                     </div>
                     <div className="flex justify-between text-[10px] text-gray-700 pt-0.5">
                       <span>طريقة الدفع:</span>
-                      <span className="font-bold">
+                      <span className="font-bold text-gray-950">
                         {invoice.paymentMethod === "cash" && "نقداً (كاش)"}
                         {invoice.paymentMethod === "visa" && "فيزا / بطاقة بنكية"}
                         {invoice.paymentMethod === "instapay" && "إنستاباي (InstaPay)"}
