@@ -9,7 +9,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "بزار كاجوال وير 👑", body: "تنبيه جديد من المتجر", url: "/" };
+  let data = { title: "بازار كاجوال وير 👑", body: "تنبيه جديد من المتجر", url: "/ashraf" };
   if (event.data) {
     try {
       data = event.data.json();
@@ -18,16 +18,24 @@ self.addEventListener("push", (event) => {
     }
   }
 
+  const targetUrl = data.data?.url || data.url || "/ashraf";
+
   const options = {
     body: data.body,
     icon: data.icon || "/icons/icon-192x192.png",
-    badge: data.badge || "/icons/badge-72x72.png",
-    vibrate: [200, 100, 200, 100, 200],
+    badge: data.badge || "/icons/icon-192x192.png",
+    vibrate: [300, 100, 300, 100, 400],
+    sound: "/audio/cash-register.wav",
+    silent: false,
+    tag: data.tag || "bazaar-alert-" + Date.now(),
+    renotify: true,
+    requireInteraction: true,
     data: {
-      url: data.data?.url || data.url || "/",
+      url: targetUrl,
+      timestamp: Date.now(),
     },
     actions: [
-      { action: "open", title: "عرض التفاصيل 👁️" },
+      { action: "open", title: "فتح الإشعار 👁️" },
       { action: "close", title: "إغلاق ✕" },
     ],
   };
@@ -37,7 +45,9 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const urlToOpen = event.notification.data?.url || "/";
+  if (event.action === "close") return;
+
+  const urlToOpen = event.notification.data?.url || "/ashraf";
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {

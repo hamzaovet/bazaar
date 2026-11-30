@@ -26,9 +26,24 @@ import {
   PhoneCall,
   Clock,
   Printer,
+  Bell,
+  BellRing,
+  Smartphone,
+  Volume2,
 } from "lucide-react";
 import { useToast } from "@/components/Toast";
 import Link from "next/link";
+
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/\-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
 
 export default function MohamedAshrafExecutivePage() {
   const { showToast } = useToast();
@@ -68,12 +83,60 @@ export default function MohamedAshrafExecutivePage() {
   const [selectedPricingBranch, setSelectedPricingBranch] = useState<string>("BR-ABBAS-MAIN");
   const [updatingPricing, setUpdatingPricing] = useState<string | null>(null);
 
-  // Check saved session on mount
+  // Web Push Notification State
+  const [pushPermission, setPushPermission] = useState<string>("default");
+  const [isPushSubscribed, setIsPushSubscribed] = useState<boolean>(false);
+  const [subscribingPush, setSubscribingPush] = useState<boolean>(false);
+  const [testingPush, setTestingPush] = useState<boolean>(false);
+
+  // Play Crisp VIP Chime Sound
+  const playChimeSound = () => {
+    try {
+      const audio = new Audio("/audio/cash-register.wav");
+      audio.volume = 0.9;
+      audio.play().catch(() => {
+        try {
+          const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc1.type = "sine";
+          osc1.frequency.setValueAtTime(1046.5, ctx.currentTime);
+          osc2.type = "triangle";
+          osc2.frequency.setValueAtTime(1318.5, ctx.currentTime);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+          osc1.start();
+          osc2.start();
+          osc1.stop(ctx.currentTime + 0.8);
+          osc2.stop(ctx.currentTime + 0.8);
+        } catch (synthErr) {}
+      });
+    } catch (e) {}
+  };
+
+  // Check saved session & notification permission on mount
   useEffect(() => {
     const savedAuth = sessionStorage.getItem("bazaar_ashraf_auth");
     if (savedAuth === "true") {
       setIsAuthenticated(true);
       fetchDashboardData();
+    }
+
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setPushPermission(Notification.permission);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistration().then((reg) => {
+          if (reg) {
+            reg.pushManager.getSubscription().then((sub) => {
+              if (sub) setIsPushSubscribed(true);
+            });
+          }
+        });
+      }
     }
   }, []);
 
@@ -91,10 +154,106 @@ export default function MohamedAshrafExecutivePage() {
       const statsRes = await fetch("/api/owner/stats");
       const statsData = await statsRes.json();
       if (statsData.success && statsData.stats) {
+        if (stats && (statsData.stats.unreadAlertsCount || 0) > (stats.unreadAlertsCount || 0)) {
+          playChimeSound();
+        }
         setStats(statsData.stats);
       }
     } catch (e) {
       // Ignored
+    }
+  };
+
+  // Subscribe this mobile device to Push Notifications
+  const handleSubscribePush = async () => {
+    if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
+      showToast("المتصفح لا يدعم إشعارات الويب المباشرة. يرجى استخدام متصفح Chrome أو إضافة التطبيق للشاشة الرئيسية على آيفون", "error");
+      return;
+    }
+
+    try {
+      setSubscribingPush(true);
+
+      // Register /sw.js if not registered
+      let registration = await navigator.serviceWorker.getRegistration();
+      if (!registration) {
+        registration = await navigator.serviceWorker.register("/sw.js");
+      }
+      await navigator.serviceWorker.ready;
+
+      // Ask user for permission
+      const permission = await Notification.requestPermission();
+      setPushPermission(permission);
+
+      if (permission !== "granted") {
+        showToast("يرجى السماح بالإشعارات من إعدادات المتصفح لتمكين رنة الهاتف", "error");
+        return;
+      }
+
+      const vapidPublicKey =
+        process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
+        "BOx0aWJzaMSfTndfZhUujbJemh6JzQswf6UV144PETCxWlFGqeLB1QD0KgT7mKrtXBCMkjlQfSfbfJQxlO2UF3o";
+
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+      }
+
+      // Save to backend with role 'owner'
+      const res = await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SUBSCRIBE",
+          subscription,
+          role: "owner",
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setIsPushSubscribed(true);
+        playChimeSound();
+        showToast("تم تفعيل جرس الإشعارات على هذا الهاتف بنجاح! هيرن مع كل عملية بيع 🔔", "success");
+      } else {
+        showToast(data.error || "فشل تسجيل الجهاز في خدمة الإشعارات", "error");
+      }
+    } catch (e: any) {
+      console.error("Push subscription error:", e);
+      showToast("خطأ أثناء تفعيل الإشعارات: " + (e.message || "يرجى التأكد من اتصال الإنترنت"), "error");
+    } finally {
+      setSubscribingPush(false);
+    }
+  };
+
+  // Test Push Notification on Phone
+  const handleTestPush = async () => {
+    try {
+      setTestingPush(true);
+      playChimeSound();
+      const res = await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "BROADCAST",
+          role: "owner",
+          title: "👑 رنة تجريبية من بازار كاجوال وير",
+          message: "مبروك يا م/ محمد! جرس التنبيهات شغال 100% وموبايلك هيرن مع كل عملية بيع في الفروع حتى لو الشاشة مقفولة! 🔔",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("تم إرسال إشعار الرنة التجريبية بنجاح! 🔔", "success");
+      } else {
+        showToast("فشل إرسال الإشعار التجريبي", "error");
+      }
+    } catch (e) {
+      showToast("خطأ أثناء إرسال الإشعار التجريبي", "error");
+    } finally {
+      setTestingPush(false);
     }
   };
 
@@ -577,6 +736,86 @@ export default function MohamedAshrafExecutivePage() {
             <div className="text-[11px] text-white/50">
               كود الفصال: {cashierBargainPin} • كود VIP: {ownerDiscountPin}
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Instant Phone Push Alerts Banner (Like WhatsApp & Facebook) ── */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-amber-950/40 via-amber-900/20 to-[#121218] border border-amber-500/35 p-5 shadow-2xl">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-start gap-4">
+            <div
+              className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-2xl shadow-xl transition-all ${
+                isPushSubscribed
+                  ? "bg-[#00ff66]/15 border border-[#00ff66]/40 text-[#00ff66]"
+                  : "bg-amber-500/20 border border-amber-500/40 text-amber-300 animate-pulse"
+              }`}
+            >
+              {isPushSubscribed ? <BellRing size={26} className="animate-bounce" /> : <Bell size={26} />}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-base font-black text-white flex items-center gap-2">
+                  <span>جرس التنبيهات اللحظية على الهاتف</span>
+                  <span className="text-amber-400 font-semibold text-xs">(زي فيسبوك وواتساب برنة شاشة القفل)</span>
+                </h3>
+                {isPushSubscribed ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#00ff66]/15 border border-[#00ff66]/30 text-[#00ff66] text-[11px] font-bold flex items-center gap-1">
+                    <CheckCircle size={12} />
+                    <span>الهاتف متصل بالرنة الفورية 🟢</span>
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
+                    الجرس غير مفعّل على هذا الجهاز بعد 🟡
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-white/70 max-w-3xl leading-relaxed">
+                مع كل فاتورة بيع جديدة في الفروع، أو استخدام كود خصم، أو استهلاك كود محمد أشرف، هيرن هاتفك بصوت واهتزاز ويظهر إشعار على شاشة القفل مباشرة حتى لو التطبيق مقفول تماماً!
+              </p>
+
+              <div className="text-[11px] text-white/40 flex items-center gap-2 flex-wrap pt-0.5">
+                <span className="flex items-center gap-1 text-amber-400/90 font-medium">
+                  <Smartphone size={13} />
+                  <span>لمستخدمي آيفون (iOS):</span>
+                </span>
+                <span>اضغط زر المشاركة (Share) في Safari ثم &quot;إضافة إلى الشاشة الرئيسية&quot; (Add to Home Screen) لتستقبل رنات شاشة القفل كأنه تطبيق Native.</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0 self-start lg:self-center">
+            {!isPushSubscribed ? (
+              <button
+                onClick={handleSubscribePush}
+                disabled={subscribingPush}
+                className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs shadow-xl shadow-amber-500/30 active:scale-95 transition-all flex items-center gap-2"
+              >
+                <BellRing size={16} />
+                <span>{subscribingPush ? "جاري تفعيل الجرس..." : "🔔 تفعيل جرس الإشعارات على هذا الهاتف"}</span>
+              </button>
+            ) : (
+              <button
+                onClick={handleSubscribePush}
+                disabled={subscribingPush}
+                className="px-3.5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5"
+                title="إعادة مزامنة الاتصال بالجرس"
+              >
+                <RefreshCw size={14} className={subscribingPush ? "animate-spin" : ""} />
+                <span>تحديث الاتصال</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleTestPush}
+              disabled={testingPush}
+              className="px-4 py-3 rounded-2xl bg-[#00ff66]/15 hover:bg-[#00ff66]/25 border border-[#00ff66]/40 text-[#00ff66] font-black text-xs shadow-lg active:scale-95 transition-all flex items-center gap-2"
+            >
+              <Volume2 size={16} />
+              <span>{testingPush ? "جاري إطلاق الرنة..." : "🔊 تجربة رنة الإشعار الآن"}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -1245,21 +1484,31 @@ export default function MohamedAshrafExecutivePage() {
       {activeTab === "alerts" && (
         <div className="space-y-6 animate-in fade-in duration-200">
           <div className="p-6 bg-[#121218] border border-white/10 rounded-3xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 flex-wrap gap-2">
               <div>
                 <h3 className="text-base font-black text-white">سجل التنبيهات والأكواد السرية اللحظي</h3>
                 <p className="text-xs text-white/50">
-                  إشعار فوري عند تفعيل كود فصال الكاشير، كود خصم محمد أشرف VIP، أو تسجيل حجز أونلاين بديبوزيت
+                  إشعار فوري عند إتمام أي عملية بيع، كود فصال، أو كود خصم محمد أشرف VIP
                 </p>
               </div>
-              {unreadAlerts > 0 && (
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={handleMarkAllAlertsRead}
-                  className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-white/70 hover:text-white font-bold transition-all"
+                  onClick={handleTestPush}
+                  disabled={testingPush}
+                  className="px-3 py-1.5 rounded-xl bg-[#00ff66]/15 hover:bg-[#00ff66]/25 border border-[#00ff66]/30 text-[#00ff66] text-xs font-bold transition-all flex items-center gap-1.5"
                 >
-                  تحديد الكل كمقروء
+                  <Volume2 size={13} />
+                  <span>{testingPush ? "جاري الرن..." : "تجربة الرنة 🔊"}</span>
                 </button>
-              )}
+                {unreadAlerts > 0 && (
+                  <button
+                    onClick={handleMarkAllAlertsRead}
+                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-white/70 hover:text-white font-bold transition-all"
+                  >
+                    تحديد الكل كمقروء
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="space-y-3">

@@ -24,7 +24,11 @@ export async function sendWebPushNotification(payload: {
     }
 
     const whereClause: Record<string, unknown> = {};
-    if (payload.role) whereClause.userRole = payload.role;
+    if (payload.role) {
+      whereClause.userRole = {
+        in: [payload.role, payload.role.toLowerCase(), payload.role.toUpperCase()],
+      };
+    }
     if (payload.branchId) whereClause.branchId = payload.branchId;
 
     const subscriptions = await prisma.pushSubscription.findMany({
@@ -35,9 +39,10 @@ export async function sendWebPushNotification(payload: {
       title: payload.title,
       body: payload.body,
       icon: payload.icon || "/icons/icon-192x192.png",
-      badge: payload.badge || "/icons/badge-72x72.png",
+      badge: payload.badge || "/icons/icon-192x192.png",
+      sound: "/audio/cash-register.wav",
       data: {
-        url: payload.url || "/",
+        url: payload.url || "/ashraf",
         timestamp: Date.now(),
       },
     });

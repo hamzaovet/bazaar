@@ -188,6 +188,13 @@ export async function POST(request: Request) {
           }),
         },
       }).catch((e) => console.error("Owner discount alert error:", e));
+
+      sendWebPushNotification({
+        title: `👑 تفعيل كود خصم محمد أشرف: ${parsedOwnerDisc} ج.م`,
+        body: `فاتورة #${invoiceNumber} في ${invoice.branch?.name || "الفرع"} - الكاشير: ${invoice.cashierUser?.name || "المناوب"} (الصافي: ${finalTotal.toLocaleString("ar-EG")} ج.م)`,
+        role: "owner",
+        url: "/ashraf",
+      }).catch(() => {});
     }
 
     if (discountType === "BARGAIN_PIN") {
@@ -204,6 +211,13 @@ export async function POST(request: Request) {
           }),
         },
       }).catch((e) => console.error("Bargain discount alert error:", e));
+
+      sendWebPushNotification({
+        title: `🏷️ تم تفعيل كود الفصال: ${parsedCashierDisc} ج.م`,
+        body: `فاتورة #${invoiceNumber} في ${invoice.branch?.name || "الفرع"} - الكاشير: ${invoice.cashierUser?.name || "المناوب"}`,
+        role: "owner",
+        url: "/ashraf",
+      }).catch(() => {});
     }
 
     // 5.c Instant Sale Notification to Mohamed Ashraf on EVERY invoice!
