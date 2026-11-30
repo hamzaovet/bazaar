@@ -62,6 +62,10 @@ export default function MohamedAshrafExecutivePage() {
   // Pricing Matrix State
   const [categoriesSummary, setCategoriesSummary] = useState<any[]>([]);
   const [categoryPricesInput, setCategoryPricesInput] = useState<Record<string, number>>({});
+  const [tierPricesInput, setTierPricesInput] = useState<Record<string, number>>({});
+  const [pricingMode, setPricingMode] = useState<Record<string, "tiers" | "bulk">>({});
+  const [expandedTierPreview, setExpandedTierPreview] = useState<string | null>(null);
+  const [selectedPricingBranch, setSelectedPricingBranch] = useState<string>("BR-ABBAS-MAIN");
   const [updatingPricing, setUpdatingPricing] = useState<string | null>(null);
 
   // Check saved session on mount
@@ -97,10 +101,17 @@ export default function MohamedAshrafExecutivePage() {
       if (priceData.categoriesSummary) {
         setCategoriesSummary(priceData.categoriesSummary);
         const initPrices: Record<string, number> = {};
+        const initTierPrices: Record<string, number> = {};
         priceData.categoriesSummary.forEach((cat: any) => {
           initPrices[cat.categoryId] = cat.minPrice > 0 ? cat.minPrice : cat.avgCost > 0 ? Math.round(cat.avgCost * 1.35) : 0;
+          if (Array.isArray(cat.tiers)) {
+            cat.tiers.forEach((t: any) => {
+              initTierPrices[t.id] = t.currentPrice > 0 ? t.currentPrice : t.suggestedPrice;
+            });
+          }
         });
         setCategoryPricesInput(initPrices);
+        setTierPricesInput(initTierPrices);
       }
     } catch (e) {
       console.error(e);
@@ -250,6 +261,39 @@ export default function MohamedAshrafExecutivePage() {
       const data = await res.json();
       if (data.success) {
         showToast(`تم تحديث سعر بيع كل موديلات قسم (${catName}) إلى ${price} ج.م فوراً! 🚀`, "success");
+        fetchDashboardData();
+      } else {
+        showToast(data.error || "فشل تحديث السعر", "error");
+      }
+    } catch (e) {
+      showToast("خطأ أثناء تحديث الأسعار", "error");
+    } finally {
+      setUpdatingPricing(null);
+    }
+  };
+
+  // Update Tier Selling Price
+  const handleUpdateTierPrice = async (tier: any, catName: string) => {
+    const price = tierPricesInput[tier.id];
+    if (!price || price <= 0) {
+      showToast("يرجى إدخال سعر بيع صحيح للشريحة", "error");
+      return;
+    }
+    try {
+      setUpdatingPricing(tier.id);
+      const res = await fetch("/api/owner/pricing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tierId: tier.id,
+          tierName: tier.name,
+          newSellingPrice: price,
+          productIds: tier.productIds,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`تم تسعير (${tier.name}) بسعر ${price.toLocaleString("ar-EG")} ج.م لـ ${tier.count} موديل فوراً! 🚀`, "success");
         fetchDashboardData();
       } else {
         showToast(data.error || "فشل تحديث السعر", "error");
@@ -919,98 +963,253 @@ export default function MohamedAshrafExecutivePage() {
       )}
 
       {/* ═══════════════════════════════════════════════════════════
-          TAB 4: FAST DYNAMIC CATEGORY PRICING MATRIX
+          TAB 4: FAST DYNAMIC CATEGORY & TIER PRICING MATRIX
       ═══════════════════════════════════════════════════════════ */}
       {activeTab === "pricing" && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          <div className="p-6 bg-[#121218] border border-white/10 rounded-3xl space-y-4">
+          {/* Branch Selector Banner */}
+          <div className="p-5 bg-gradient-to-r from-[#121218] via-[#161420] to-[#121218] border border-amber-500/30 rounded-3xl space-y-3 shadow-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px] font-bold">
+                    منظومة تسعير الفروع والشرائح 🎯
+                  </span>
+                  <span className="text-white/40 text-xs">•</span>
+                  <span className="text-[#00ff66] text-xs font-bold">تسعير مخصص لكل فرع</span>
+                </div>
+                <h3 className="text-base font-black text-white">اختر الفرع لتحديد وتطبيق أسعار البيع</h3>
+              </div>
+
+              {/* Branch Selector Switcher */}
+              <div className="flex items-center gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10 self-start sm:self-auto">
+                <button
+                  onClick={() => setSelectedPricingBranch("BR-ABBAS-MAIN")}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    selectedPricingBranch === "BR-ABBAS-MAIN"
+                      ? "bg-gradient-to-r from-amber-500 to-amber-600 text-black font-black shadow-md shadow-amber-500/20"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                >
+                  <Crown size={13} />
+                  <span>فرع عباس العقاد الرئيسي (كوليكشن النخبة VIP)</span>
+                </button>
+                <button
+                  onClick={() => setSelectedPricingBranch("BR-TAHRIR")}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    selectedPricingBranch === "BR-TAHRIR"
+                      ? "bg-gradient-to-r from-[#00ff66] to-emerald-400 text-black font-black shadow-md shadow-[#00ff66]/20"
+                      : "text-white/70 hover:text-white"
+                  }`}
+                >
+                  <Sparkles size={13} />
+                  <span>فرع أول عباس - التحرير (التشكيلة العصرية)</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-white/60 bg-white/5 p-2.5 rounded-xl border border-white/5 flex items-center justify-between">
+              <span>
+                📍 الفرع النشط حالياً بالتسعير: <strong className="text-amber-300">{selectedPricingBranch === "BR-ABBAS-MAIN" ? "فرع عباس العقاد الرئيسي" : "فرع أول عباس - كشري التحرير"}</strong> (يتم تسكين بضاعة كل فرع وأسعاره بصورة مستقلة تماماً).
+              </span>
+              <span className="text-[#00ff66] font-bold hidden sm:inline">102 موديل مسكن بالفرع الرئيسي</span>
+            </div>
+          </div>
+
+          {/* Pricing Matrix Main Container */}
+          <div className="p-6 bg-[#121218] border border-white/10 rounded-3xl space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
               <div>
-                <h3 className="text-base font-black text-white">التسعير الديناميكي السريع للأقسام (بضغطة واحدة)</h3>
+                <h3 className="text-base font-black text-white">تسعير الأصناف بنظام الشرائح السعرية الذكية (Price Tiers)</h3>
                 <p className="text-xs text-white/50 leading-relaxed">
-                  تحديد سعر بيع موحد لكل قسم وتطبيقه على كافة الموديلات والمقاسات دفعة واحدة!
+                  بدلاً من إجبار القسم على سعر موحد.. ينقسم كل قسم تلقائياً إلى 2 إلى 4 شرائح سعرية وفق تكلفة كل فئة وجودتها!
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+            <div className="space-y-6">
               {categoriesSummary.map((cat) => {
+                const isTiersMode = (pricingMode[cat.categoryId] ?? "tiers") === "tiers";
+                const hasTiers = Array.isArray(cat.tiers) && cat.tiers.length > 1;
                 const currentPriceInput = categoryPricesInput[cat.categoryId] || 0;
-                const estimatedProfit = currentPriceInput > 0 && cat.avgCost > 0 ? currentPriceInput - cat.avgCost : 0;
-                const profitMargin = currentPriceInput > 0 ? Math.round((estimatedProfit / currentPriceInput) * 100) : 0;
 
                 return (
                   <div
                     key={cat.categoryId}
-                    className="p-5 bg-white/5 border border-white/10 hover:border-amber-500/40 rounded-2xl space-y-4 transition-all"
+                    className="p-5 bg-white/5 border border-white/10 hover:border-amber-500/40 rounded-3xl space-y-4 transition-all"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">
+                    {/* Category Top Bar */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/5">
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl p-2.5 rounded-2xl bg-black/40 border border-white/10">
                           {cat.slug?.includes("jacket") ? "🧥" : cat.slug?.includes("suit") ? "🏃" : cat.slug?.includes("pants") ? "👖" : "🧶"}
                         </span>
                         <div>
-                          <h4 className="font-bold text-white text-sm">{cat.categoryName}</h4>
-                          <span className="text-[11px] text-white/50">{cat.totalProducts} موديل ({cat.totalVariants} مقاس)</span>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-black text-white text-base">{cat.categoryName}</h4>
+                            <span className="px-2 py-0.5 rounded-full bg-white/10 text-white/70 text-[10px] font-bold">
+                              {cat.totalProducts} موديلاً • {cat.totalVariants} مقاساً
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 text-xs text-white/50 mt-0.5 font-mono">
+                            <span>متوسط التكلفة: <strong className="text-white font-bold">{cat.avgCost} ج.م</strong></span>
+                            <span>•</span>
+                            <span>نطاق التكلفة: <strong className="text-amber-300 font-bold">{cat.minCost} - {cat.maxCost} ج.م</strong></span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Cost Breakdown (Confidential) */}
-                    <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-1.5 text-xs">
-                      <div className="flex justify-between text-white/60">
-                        <span>متوسط التكلفة (سر حربي):</span>
-                        <span className="font-mono font-bold text-white">{cat.avgCost} ج.م</span>
-                      </div>
-                      <div className="flex justify-between text-white/40 text-[11px]">
-                        <span>نطاق تكلفة الفاتورة:</span>
-                        <span className="font-mono">{cat.minCost} - {cat.maxCost} ج.م</span>
-                      </div>
-                      <div className="flex justify-between text-white/40 text-[11px]">
-                        <span>سعر البيع الحالي:</span>
-                        <span className="font-mono text-amber-400 font-bold">{cat.minPrice > 0 ? `${cat.minPrice} ج.م` : "لم يُحدد"}</span>
-                      </div>
-                    </div>
-
-                    {/* Selling Price Input & 1-Click Update */}
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-bold text-white/80 block">
-                        تحديد سعر البيع الموحد (ج.م):
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          min={1}
-                          value={currentPriceInput || ""}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0;
-                            setCategoryPricesInput((prev) => ({ ...prev, [cat.categoryId]: val }));
-                          }}
-                          placeholder="سعر البيع"
-                          className="flex-1 bg-black/60 border border-white/15 focus:border-amber-500 rounded-xl py-2 px-3 text-sm font-mono font-bold text-amber-400 text-center outline-none"
-                        />
-                        <button
-                          onClick={() => handleUpdateCategoryPrice(cat.categoryId, cat.categoryName)}
-                          disabled={updatingPricing === cat.categoryId}
-                          className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-black font-black text-xs rounded-xl shadow active:scale-95 transition-all flex items-center gap-1"
-                        >
-                          {updatingPricing === cat.categoryId ? (
-                            <RefreshCw size={13} className="animate-spin" />
-                          ) : (
-                            <Sparkles size={13} />
-                          )}
-                          <span>تطبيق</span>
-                        </button>
-                      </div>
-
-                      {/* Profit Simulation */}
-                      {estimatedProfit > 0 && (
-                        <div className="flex items-center justify-between text-[11px] text-[#00ff66] font-mono px-1">
-                          <span>المكسب المقدر للقطعة:</span>
-                          <span className="font-bold">+{estimatedProfit} ج.م ({profitMargin}%)</span>
+                      {/* Mode Toggle Button */}
+                      {hasTiers && (
+                        <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10 self-start sm:self-auto text-xs">
+                          <button
+                            onClick={() => setPricingMode((prev) => ({ ...prev, [cat.categoryId]: "tiers" }))}
+                            className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                              isTiersMode
+                                ? "bg-amber-500 text-black font-black shadow"
+                                : "text-white/60 hover:text-white"
+                            }`}
+                          >
+                            🎯 تسعير الشرائح ({cat.tiers.length} أسعار)
+                          </button>
+                          <button
+                            onClick={() => setPricingMode((prev) => ({ ...prev, [cat.categoryId]: "bulk" }))}
+                            className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                              !isTiersMode
+                                ? "bg-white/20 text-white font-black"
+                                : "text-white/60 hover:text-white"
+                            }`}
+                          >
+                            ⚡ سعر موحد شامل
+                          </button>
                         </div>
                       )}
                     </div>
+
+                    {/* VIEW A: TIERS PRICING (RECOMMENDED) */}
+                    {isTiersMode && hasTiers ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                        {cat.tiers.map((tier: any) => {
+                          const tierPrice = tierPricesInput[tier.id] ?? tier.currentPrice ?? tier.suggestedPrice;
+                          const profit = tierPrice > 0 && tier.avgCost > 0 ? tierPrice - tier.avgCost : 0;
+                          const margin = tierPrice > 0 ? Math.round((profit / tierPrice) * 100) : 0;
+                          const isExpanded = expandedTierPreview === tier.id;
+
+                          return (
+                            <div
+                              key={tier.id}
+                              className="p-4 bg-black/50 border border-white/10 hover:border-amber-400/50 rounded-2xl space-y-3 flex flex-col justify-between transition-all relative overflow-hidden"
+                            >
+                              <div className="space-y-2">
+                                <div className="flex items-start justify-between gap-1">
+                                  <span className="font-bold text-white text-xs leading-tight">{tier.name}</span>
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-400/10 text-amber-300 text-[10px] font-bold font-mono whitespace-nowrap">
+                                    {tier.count} موديل
+                                  </span>
+                                </div>
+
+                                <div className="p-2.5 rounded-xl bg-white/5 space-y-1 text-[11px] font-mono">
+                                  <div className="flex justify-between text-white/60">
+                                    <span>متوسط التكلفة:</span>
+                                    <span className="font-bold text-white">{tier.avgCost} ج</span>
+                                  </div>
+                                  <div className="flex justify-between text-white/40 text-[10px]">
+                                    <span>نطاق التكلفة:</span>
+                                    <span>{tier.minCost} - {tier.maxCost} ج</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Price Input & Action */}
+                              <div className="space-y-2 pt-1 border-t border-white/5">
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    value={tierPrice || ""}
+                                    onChange={(e) => {
+                                      const val = parseFloat(e.target.value) || 0;
+                                      setTierPricesInput((prev) => ({ ...prev, [tier.id]: val }));
+                                    }}
+                                    placeholder="سعر البيع"
+                                    className="w-full bg-black/80 border border-white/20 focus:border-amber-400 rounded-xl py-1.5 px-2.5 text-xs font-mono font-bold text-amber-300 text-center outline-none"
+                                  />
+                                  <button
+                                    onClick={() => handleUpdateTierPrice(tier, cat.categoryName)}
+                                    disabled={updatingPricing === tier.id}
+                                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-black text-xs rounded-xl shadow active:scale-95 transition-all flex items-center gap-1 whitespace-nowrap"
+                                  >
+                                    {updatingPricing === tier.id ? (
+                                      <RefreshCw size={12} className="animate-spin" />
+                                    ) : (
+                                      <Sparkles size={12} />
+                                    )}
+                                    <span>تطبيق ⚡</span>
+                                  </button>
+                                </div>
+
+                                {/* Profit & Sample Preview */}
+                                <div className="flex items-center justify-between text-[10px] font-mono">
+                                  <span className="text-[#00ff66]">ربح: +{profit} ج ({margin}%)</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedTierPreview(isExpanded ? null : tier.id)}
+                                    className="text-white/40 hover:text-white underline"
+                                  >
+                                    {isExpanded ? "إخفاء" : "استعراض 👁️"}
+                                  </button>
+                                </div>
+
+                                {isExpanded && (
+                                  <div className="mt-2 p-2 bg-[#121218] rounded-xl border border-white/10 text-[10px] space-y-1 font-sans">
+                                    <div className="text-white/50 font-bold mb-1">أمثلة موديلات الشريحة:</div>
+                                    {tier.sampleModels?.map((m: any) => (
+                                      <div key={m.id} className="flex justify-between text-white/80 truncate">
+                                        <span className="truncate">{m.sku?.replace("BAZ-", "")} - {m.nameAr}</span>
+                                        <span className="font-mono text-amber-300 shrink-0">{m.costPrice} ج</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      /* VIEW B: UNIFIED BULK PRICING */
+                      <div className="p-4 bg-black/40 rounded-2xl border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <span className="text-xs font-bold text-white">تطبيق سعر بيع موحد على كافة موديلات ({cat.categoryName}):</span>
+                          <p className="text-[11px] text-white/50">سيتم تطبيق هذا السعر دفعة واحدة على جميع الـ {cat.totalProducts} موديل في هذا القسم.</p>
+                        </div>
+                        <div className="flex items-center gap-2 self-start sm:self-auto">
+                          <input
+                            type="number"
+                            min={1}
+                            value={currentPriceInput || ""}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              setCategoryPricesInput((prev) => ({ ...prev, [cat.categoryId]: val }));
+                            }}
+                            placeholder="سعر البيع"
+                            className="w-32 bg-black/80 border border-white/20 focus:border-amber-400 rounded-xl py-2 px-3 text-sm font-mono font-bold text-amber-300 text-center outline-none"
+                          />
+                          <button
+                            onClick={() => handleUpdateCategoryPrice(cat.categoryId, cat.categoryName)}
+                            disabled={updatingPricing === cat.categoryId}
+                            className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-black text-xs rounded-xl shadow active:scale-95 transition-all flex items-center gap-1.5"
+                          >
+                            {updatingPricing === cat.categoryId ? (
+                              <RefreshCw size={13} className="animate-spin" />
+                            ) : (
+                              <Sparkles size={13} />
+                            )}
+                            <span>تطبيق السعر الموحد</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

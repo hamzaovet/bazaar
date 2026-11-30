@@ -23,6 +23,7 @@ import {
   Mail,
   KeyRound,
   ArrowRight,
+  Crown,
   LogOut,
   ExternalLink,
   Menu,
@@ -251,7 +252,14 @@ export default function StorefrontPage() {
           v.size.toLowerCase().includes(searchQuery.toLowerCase())
       );
 
-    return matchesCategory && matchesSearch;
+    const matchesBranch =
+      selectedBranchId === "all" ||
+      !p.variants?.some((v) => v.branchStocks && v.branchStocks.length > 0) ||
+      p.variants.some((v) =>
+        v.branchStocks?.some((bs) => bs.branchId === selectedBranchId && bs.quantity > 0)
+      );
+
+    return matchesCategory && matchesSearch && matchesBranch;
   });
 
   // Dynamic 5-Second Category Rotating Showcase:
@@ -749,11 +757,11 @@ export default function StorefrontPage() {
         )}
       </header>
 
-      {/* Branch Selector Bar (عباس العقاد / كشري التحرير / الكل) */}
+      {/* Branch & Collection Selector Bar (عباس العقاد / كشري التحرير / الكل) */}
       <div className="bg-[#0b0b14] border-b border-white/5 px-4 py-2.5">
         <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar">
           <span className="text-[11px] text-white/50 font-bold whitespace-nowrap hidden sm:inline">
-            📍 اختر الفرع:
+            📍 المعرض والتشكيلة:
           </span>
           <button
             onClick={() => setSelectedBranchId("all")}
@@ -763,22 +771,27 @@ export default function StorefrontPage() {
                 : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
             }`}
           >
-            🔥 جميع الفروع
+            🔥 جميع التشكيلات والمعارض
           </button>
-          {branches.map((b) => (
-            <button
-              key={b.id}
-              onClick={() => setSelectedBranchId(b.id)}
-              className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
-                selectedBranchId === b.id
-                  ? "bg-[#00ff66] text-black border-[#00ff66] shadow-md shadow-[#00ff66]/20 font-black"
-                  : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
-              }`}
-            >
-              <MapPin size={12} />
-              <span>{b.name}</span>
-            </button>
-          ))}
+          {branches.map((b) => {
+            const isMain = b.code?.includes("MAIN") || b.name?.includes("الرئيسي");
+            return (
+              <button
+                key={b.id}
+                onClick={() => setSelectedBranchId(b.id)}
+                className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                  selectedBranchId === b.id
+                    ? isMain
+                      ? "bg-gradient-to-r from-amber-400 to-amber-500 text-black border-amber-400 shadow-md shadow-amber-500/20 font-black"
+                      : "bg-[#00ff66] text-black border-[#00ff66] shadow-md shadow-[#00ff66]/20 font-black"
+                    : "bg-white/5 text-white/70 border-white/10 hover:border-white/20"
+                }`}
+              >
+                {isMain ? <Crown size={12} className={selectedBranchId === b.id ? "text-black" : "text-amber-400"} /> : <MapPin size={12} />}
+                <span>{isMain ? `${b.name} (Signature Collection)` : `${b.name} (Casual Collection)`}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
