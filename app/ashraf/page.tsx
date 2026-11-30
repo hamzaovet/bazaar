@@ -77,6 +77,27 @@ export default function MohamedAshrafExecutivePage() {
     }
   }, []);
 
+  // Live Auto-Refresh every 12 seconds when authenticated
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const interval = setInterval(() => {
+      fetchDashboardDataSilently();
+    }, 12000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated]);
+
+  const fetchDashboardDataSilently = async () => {
+    try {
+      const statsRes = await fetch("/api/owner/stats");
+      const statsData = await statsRes.json();
+      if (statsData.success && statsData.stats) {
+        setStats(statsData.stats);
+      }
+    } catch (e) {
+      // Ignored
+    }
+  };
+
   // Fetch all dashboard stats
   const fetchDashboardData = async () => {
     try {
@@ -1265,6 +1286,8 @@ export default function MohamedAshrafExecutivePage() {
                             ? "🏷️"
                             : alert.type?.includes("BOOKING")
                             ? "📦"
+                            : alert.type?.includes("SALE")
+                            ? "🛍️"
                             : "🔔"}
                         </span>
                         <h4 className="font-bold text-white text-sm">{alert.title}</h4>

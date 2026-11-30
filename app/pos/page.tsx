@@ -401,17 +401,19 @@ export default function POSPage() {
 
   // Calculations & 3-Tier Bargaining Controls
   const totalCartPieces = cart.reduce((acc, item) => acc + item.quantity, 0);
-  const maxCashierDiscountPerPiece = settings?.maxCashierDiscountPerPiece ?? 50;
-  const cashierDiscountLimit = totalCartPieces * maxCashierDiscountPerPiece;
-  const totalDiscount = cashierDiscount + ownerDiscount;
   const subtotal = cart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0);
+  const maxFivePercentDiscount = Math.round(subtotal * 0.05);
+  const maxCashierDiscountPerPiece = settings?.maxCashierDiscountPerPiece ?? 50;
+  // Cashier discount limit: 5% of invoice subtotal (Core Branch Rule)
+  const cashierDiscountLimit = maxFivePercentDiscount > 0 ? maxFivePercentDiscount : (totalCartPieces * maxCashierDiscountPerPiece);
+  const totalDiscount = cashierDiscount + ownerDiscount;
   const netTotal = Math.max(0, subtotal - totalDiscount);
 
   // Cashier discount input handler with strict limit enforcement
   const handleCashierDiscountChange = (val: number) => {
     if (!isBargainUnlocked && val > cashierDiscountLimit) {
       showToast(
-        `⚠️ الحد الأقصى المسموح به للكاشير هو ${cashierDiscountLimit} ج.م (${maxCashierDiscountPerPiece} ج.م لكل قطعة). لتجاوز الحد يرجى استخدام كود الفصال السري.`,
+        `⚠️ الحد الأقصى المسموح به لخصم الفرع هو 5% (${cashierDiscountLimit} ج.م). لتجاوز الـ 5% يرجى استخدام كود م / محمد أشرف الحصري!`,
         "info"
       );
       setCashierDiscount(cashierDiscountLimit);
@@ -1172,9 +1174,9 @@ export default function POSPage() {
             <div className="p-3 bg-white/5 border border-white/10 rounded-2xl space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-white/90">خصم الكاشير المعتمد (ج.م):</span>
+                  <span className="font-bold text-white/90">خصم الفرع المعتمد (حد أقصى 5%):</span>
                   <div className="text-[10px] text-white/50">
-                    الحد الأقصى: <span className="text-amber-400 font-mono font-bold">{cashierDiscountLimit} ج.م</span> ({maxCashierDiscountPerPiece} ج.م × {totalCartPieces} قطع)
+                    الحد الأقصى للفرع (5%): <span className="text-amber-400 font-mono font-bold">{cashierDiscountLimit} ج.م</span> من إجمالي {subtotal} ج.م
                   </div>
                 </div>
                 <input

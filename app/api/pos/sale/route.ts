@@ -206,6 +206,43 @@ export async function POST(request: Request) {
       }).catch((e) => console.error("Bargain discount alert error:", e));
     }
 
+    // 5.c Instant Sale Notification to Mohamed Ashraf on EVERY invoice!
+    const branchName = invoice.branch?.name || "فرع بازار";
+    const cashierName = invoice.cashierUser?.name || "كاشير الصالة";
+    const totalItemsCount = items.reduce((s: number, it: any) => s + (parseInt(it.quantity, 10) || 1), 0);
+    const discountNoteStr = totalDiscount > 0 ? ` (شامل خصم: ${totalDiscount.toLocaleString("ar-EG")} ج.م)` : "";
+
+    await prisma.ownerAlert.create({
+      data: {
+        type: finalTotal >= 5000 ? "HIGH_SALE" : "SALE_COMPLETED",
+        title: `🛍️ عملية بيع جديدة: ${finalTotal.toLocaleString("ar-EG")} ج.م (${branchName})`,
+        message: `تم إتمام عملية بيع الفاتورة #${invoiceNumber} بقيمة ${finalTotal.toLocaleString("ar-EG")} ج.م (${totalItemsCount} قطعة) في ${branchName} بواسطة ${cashierName}${discountNoteStr}. طريقة الدفع: ${paymentMethod.toUpperCase()}.`,
+        data: JSON.stringify({
+          invoiceNumber,
+          branchName,
+          finalTotal,
+          subtotal,
+          totalDiscount,
+          cashierDiscount: parsedCashierDisc,
+          ownerDiscount: parsedOwnerDisc,
+          paymentMethod,
+          totalItemsCount,
+          cashierName,
+          customerName: customerName || null,
+          customerPhone: customerPhone || null,
+          time: new Date().toISOString(),
+        }),
+      },
+    }).catch((e) => console.error("Sale owner alert error:", e));
+
+    // Web push notification directly to owner
+    sendWebPushNotification({
+      title: `🛍️ بيع جديد في ${branchName}: ${finalTotal.toLocaleString("ar-EG")} ج.م`,
+      body: `فاتورة #${invoiceNumber} (${totalItemsCount} قطعة) - الكاشير: ${cashierName}${discountNoteStr}`,
+      role: "owner",
+      url: "/ashraf",
+    }).catch(() => {});
+
     // 6. Update Cashier Shift if active
     if (shiftId) {
       const isCash = paymentMethod.toLowerCase() === "cash";
