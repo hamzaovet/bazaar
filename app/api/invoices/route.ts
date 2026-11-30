@@ -47,33 +47,53 @@ export async function GET(request: Request) {
         )
       );
 
-      // Parallel batch queries for instant sub-millisecond stock movement calculations
+      // Parallel batch queries STRICTLY scoped to this invoice's branch (100% Branch Isolation)
       const [
-        allBranchStocks,
-        allSoldLines,
-        allReturnLines,
-        allPurchaseLines,
+        branchStocks,
+        branchSoldLines,
+        branchReturnLines,
+        branchPurchaseLines,
         siblingVariants,
       ] = await Promise.all([
+        // 1. Current stock in this branch only
         prisma.branchStock.findMany({
-          where: { variantId: { in: variantIds } },
-          include: { branch: true },
+          where: {
+            variantId: { in: variantIds },
+            branchId: branchIdParam,
+          },
         }),
+        // 2. Sales in this branch only
         prisma.invoiceLine.findMany({
           where: {
             variantId: { in: variantIds },
-            invoice: { status: { not: "CANCELLED" } },
+            invoice: {
+              branchId: branchIdParam,
+              status: { not: "CANCELLED" },
+            },
           },
           select: { variantId: true, quantity: true },
         }),
+        // 3. Returns in this branch only
         prisma.returnInvoiceLine.findMany({
-          where: { variantId: { in: variantIds } },
+          where: {
+            variantId: { in: variantIds },
+            returnInvoice: {
+              branchId: branchIdParam,
+            },
+          },
           select: { variantId: true, quantity: true },
         }),
+        // 4. Purchases allocated to this branch only
         prisma.purchaseInvoiceLine.findMany({
-          where: { variantId: { in: variantIds } },
+          where: {
+            variantId: { in: variantIds },
+            purchaseInvoice: {
+              branchId: branchIdParam,
+            },
+          },
           select: { variantId: true, quantity: true },
         }),
+        // 5. Sibling sizes in this branch only
         productIds.length > 0
           ? prisma.productVariant.findMany({
               where: { productId: { in: productIds } },
@@ -89,38 +109,32 @@ export async function GET(request: Request) {
 
       const enrichedLines = invoice.lines.map((line) => {
         const vId = line.variantId;
-        const matchingBranchStocks = allBranchStocks.filter(
-          (bs) => bs.variantId === vId
-        );
-        const thisBranchStock = matchingBranchStocks.find(
-          (bs) => bs.branchId === branchIdParam
-        );
-        const currentBranchStock = thisBranchStock?.quantity ?? 0;
-        const alertLowQty = thisBranchStock?.alertLowQuantity ?? 2;
+        const bStock = branchStocks.find((bs) => bs.variantId === vId);
+        const currentBranchStock = bStock?.quantity ?? 0;
+        const alertLowQty = bStock?.alertLowQuantity ?? 2;
 
-        const totalAllBranchesStock =
-          matchingBranchStocks.reduce((sum, bs) => sum + (bs.quantity || 0), 0) +
-          (line.variant?.stockCentral || 0);
-
-        const totalSold = allSoldLines
+        // Sales from this branch only
+        const soldInBranch = branchSoldLines
           .filter((sl) => sl.variantId === vId)
           .reduce((sum, sl) => sum + (sl.quantity || 0), 0);
 
-        const totalReturned = allReturnLines
+        // Returns in this branch only
+        const returnedInBranch = branchReturnLines
           .filter((rl) => rl.variantId === vId)
           .reduce((sum, rl) => sum + (rl.quantity || 0), 0);
 
-        const netSold = Math.max(0, totalSold - totalReturned);
+        const netSoldInBranch = Math.max(0, soldInBranch - returnedInBranch);
 
-        const totalPurchased = allPurchaseLines
+        // Purchases allocated to this branch
+        const purchasedForBranch = branchPurchaseLines
           .filter((pl) => pl.variantId === vId)
           .reduce((sum, pl) => sum + (pl.quantity || 0), 0);
 
-        // Canonical initial / supplied count:
-        // What was the incoming / initial stock for this variant?
-        const initialStock = Math.max(
-          totalPurchased,
-          totalAllBranchesStock + netSold
+        // Branch Initial Stock (وارد الفرع):
+        // Exactly what entered this specific branch: current stock + net sold in this branch
+        const initialBranchStock = Math.max(
+          purchasedForBranch,
+          currentBranchStock + netSoldInBranch
         );
 
         // Sibling sizes for the same product & color in this branch
@@ -152,7 +166,7 @@ export async function GET(request: Request) {
             ? Math.round((profitPerPiece / line.unitPrice) * 100)
             : 0;
 
-        // Stock status
+        // Stock status in this branch
         let stockStatus: "OUT_OF_STOCK" | "LOW_STOCK" | "AVAILABLE" = "AVAILABLE";
         if (currentBranchStock === 0) {
           stockStatus = "OUT_OF_STOCK";
@@ -160,20 +174,23 @@ export async function GET(request: Request) {
           stockStatus = "LOW_STOCK";
         }
 
-        // Velocity indicator: % sold
+        // Percentage sold of this branch's stock
         const soldPercentage =
-          initialStock > 0
-            ? Math.min(100, Math.round((netSold / initialStock) * 100))
+          initialBranchStock > 0
+            ? Math.min(
+                100,
+                Math.round((netSoldInBranch / initialBranchStock) * 100)
+              )
             : 0;
 
         return {
           ...line,
           stockMovement: {
-            initialStock, // كان فيه كام قطعة (الوارد / الرصيد الأصلي)
-            totalSold: netSold, // اتباع كام قطعة حتى الآن
-            totalReturned, // المرتجع إن وجد
-            remainingBranchStock: currentBranchStock, // الباقي كام قطعة في هذا الفرع
-            remainingTotalStock: totalAllBranchesStock, // الباقي في كل الفروع والمخزن
+            branchName: invoice.branch?.name || "الفرع",
+            initialStock: initialBranchStock, // وارد هذا الفرع (رصيد الفرع الأصلي)
+            totalSold: netSoldInBranch, // مبيعات هذا الفرع
+            totalReturned: returnedInBranch, // مرتجعات هذا الفرع
+            remainingBranchStock: currentBranchStock, // المتبقي بهذا الفرع حالياً
             stockStatus,
             alertLowQty,
             soldPercentage,

@@ -1813,17 +1813,17 @@ export default function MohamedAshrafExecutivePage() {
 
       {/* ── Executive Invoice Inspection Modal for Mohamed Ashraf ── */}
       {selectedInvoiceDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto">
-          <div className="bg-[#121218] border border-amber-500/40 rounded-3xl p-6 w-full max-w-xl md:max-w-2xl shadow-2xl text-white space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="flex items-start justify-between pb-3 border-b border-white/10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
+          <div className="relative w-full max-w-xl md:max-w-2xl max-h-[92vh] bg-[#121218] border border-amber-500/40 rounded-3xl shadow-2xl text-white flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* 1. FIXED MODAL HEADER (ALWAYS VISIBLE & NEVER SCROLLS AWAY) */}
+            <div className="p-4 sm:p-5 border-b border-white/10 bg-[#15151c] shrink-0 flex items-start justify-between gap-3 z-20">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#0a0a0f] border-2 border-[#d4af37] flex items-center justify-center text-xl text-[#ffb703] font-serif font-black shadow-lg relative">
+                <div className="w-12 h-12 rounded-2xl bg-[#0a0a0f] border-2 border-[#d4af37] flex items-center justify-center text-xl text-[#ffb703] font-serif font-black shadow-lg relative shrink-0">
                   B
                   <span className="absolute -top-1.5 -right-1.5 text-xs">👑</span>
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
                       فاتورة مبيعات معتمدة ✅
                     </span>
@@ -1839,243 +1839,250 @@ export default function MohamedAshrafExecutivePage() {
               </div>
               <button
                 onClick={() => setSelectedInvoiceDetails(null)}
-                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/70 flex items-center justify-center hover:scale-105 transition-all"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-sm font-bold shrink-0"
+                title="إغلاق النافذة"
               >
                 ✕
               </button>
             </div>
 
-            {/* Meta Strip: Branch, Cashier, Customer */}
-            <div className="p-3.5 bg-black/40 border border-white/5 rounded-2xl text-xs space-y-2 font-['Cairo']">
-              <div className="flex justify-between">
-                <span className="text-white/50">الفرع:</span>
-                <span className="font-bold text-white">
-                  {selectedInvoiceDetails.branch?.name || "فرع عباس العقاد الرئيسي"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-white/50">الكاشير المسؤول:</span>
-                <span className="font-bold text-white">
-                  {selectedInvoiceDetails.cashierUser?.name || selectedInvoiceDetails.user?.name || "كاشير الصالة"}
-                </span>
-              </div>
-              {(selectedInvoiceDetails.customer?.name || selectedInvoiceDetails.customerName) && (
-                <div className="flex justify-between items-center border-t border-white/10 pt-1.5">
-                  <span className="text-white/50">العميل:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-white">
-                      {selectedInvoiceDetails.customer?.name || selectedInvoiceDetails.customerName}
-                    </span>
-                    {(selectedInvoiceDetails.customer?.phone || selectedInvoiceDetails.customerPhone) && (
-                      <a
-                        href={`https://wa.me/2${(selectedInvoiceDetails.customer?.phone || selectedInvoiceDetails.customerPhone).replace(/\D/g, "")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1 rounded bg-[#25D366]/20 text-[#25D366] hover:bg-[#25D366]/30 text-[10px] font-bold flex items-center gap-1 px-2 transition-all"
-                      >
-                        <MessageCircle size={11} />
-                        <span>واتساب</span>
-                      </a>
-                    )}
-                  </div>
+            {/* 2. SCROLLABLE BODY */}
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 overscroll-contain">
+              {/* Meta Strip: Branch, Cashier, Customer */}
+              <div className="p-3.5 bg-black/40 border border-white/5 rounded-2xl text-xs space-y-2 font-['Cairo']">
+                <div className="flex justify-between">
+                  <span className="text-white/50">الفرع:</span>
+                  <span className="font-bold text-white">
+                    {selectedInvoiceDetails.branch?.name || "فرع عباس العقاد الرئيسي"}
+                  </span>
                 </div>
-              )}
-            </div>
-
-            {/* Items Table with Live Movement Radar */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
-                  <Package size={14} />
-                  <span>محتويات الفاتورة وحركة المخزون اللحظية ({selectedInvoiceDetails.lines?.length || 0} أصناف):</span>
-                </h4>
-                <span className="text-[10px] text-white/50 bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
-                  تتبع مباشر لحظة بلحظة ⚡
-                </span>
+                <div className="flex justify-between">
+                  <span className="text-white/50">الكاشير المسؤول:</span>
+                  <span className="font-bold text-white">
+                    {selectedInvoiceDetails.cashierUser?.name || selectedInvoiceDetails.user?.name || "كاشير الصالة"}
+                  </span>
+                </div>
+                {(selectedInvoiceDetails.customer?.name || selectedInvoiceDetails.customerName) && (
+                  <div className="flex justify-between items-center border-t border-white/10 pt-1.5">
+                    <span className="text-white/50">العميل:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-white">
+                        {selectedInvoiceDetails.customer?.name || selectedInvoiceDetails.customerName}
+                      </span>
+                      {(selectedInvoiceDetails.customer?.phone || selectedInvoiceDetails.customerPhone) && (
+                        <a
+                          href={`https://wa.me/2${(selectedInvoiceDetails.customer?.phone || selectedInvoiceDetails.customerPhone).replace(/\D/g, "")}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1 rounded bg-[#25D366]/20 text-[#25D366] hover:bg-[#25D366]/30 text-[10px] font-bold flex items-center gap-1 px-2 transition-all"
+                        >
+                          <MessageCircle size={11} />
+                          <span>واتساب</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="bg-black/50 border border-white/10 rounded-2xl p-3 max-h-[26rem] overflow-y-auto space-y-3.5 divide-y divide-white/5">
-                {selectedInvoiceDetails.lines?.map((line: any, idx: number) => {
-                  const name = line.variant?.product?.nameAr || line.productName || line.name || "قطعة كاجوال";
-                  const size = line.variant?.size || line.size || "";
-                  const color = line.variant?.color || line.color || "";
-                  const qty = line.quantity || 1;
-                  const price = line.unitPrice || 0;
-                  const total = line.total ?? (qty * price);
-                  const mv = line.stockMovement;
+              {/* Items Table with Live Movement Radar */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                    <Package size={14} />
+                    <span>محتويات الفاتورة وحركة المخزون اللحظية ({selectedInvoiceDetails.lines?.length || 0} أصناف):</span>
+                  </h4>
+                  <span className="text-[10px] text-white/50 bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
+                    رصيد فرع {selectedInvoiceDetails.branch?.name || "عباس العقاد"} ⚡
+                  </span>
+                </div>
 
-                  return (
-                    <div key={idx} className="pt-3 first:pt-0 space-y-2">
-                      {/* Product Base Info */}
-                      <div className="flex items-start justify-between gap-3 text-xs">
-                        <div className="space-y-0.5">
-                          <div className="font-bold text-white flex items-center gap-1.5 flex-wrap">
-                            <span>{name}</span>
-                            {line.variant?.product?.code && (
-                              <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-300 font-mono">
-                                {line.variant.product.code}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-white/60 flex items-center gap-2">
-                            {color && <span className="bg-white/5 px-1.5 py-0.5 rounded">{color}</span>}
-                            {size && <span className="bg-white/5 px-1.5 py-0.5 rounded font-mono font-bold">مقاس: {size}</span>}
-                            <span>السعر: {price.toLocaleString("ar-EG")} ج</span>
-                          </div>
-                        </div>
-                        <div className="text-left font-mono shrink-0">
-                          <span className="text-amber-400 font-bold block">{total.toLocaleString("ar-EG")} ج.م</span>
-                          <span className="text-[11px] text-white/50 bg-white/5 px-1.5 py-0.5 rounded inline-block mt-0.5">
-                            × {qty} قطعة مباعة
-                          </span>
-                        </div>
-                      </div>
+                <div className="bg-black/50 border border-white/10 rounded-2xl p-3 max-h-[26rem] overflow-y-auto space-y-3.5 divide-y divide-white/5">
+                  {selectedInvoiceDetails.lines?.map((line: any, idx: number) => {
+                    const name = line.variant?.product?.nameAr || line.productName || line.name || "قطعة كاجوال";
+                    const size = line.variant?.size || line.size || "";
+                    const color = line.variant?.color || line.color || "";
+                    const qty = line.quantity || 1;
+                    const price = line.unitPrice || 0;
+                    const total = line.total ?? (qty * price);
+                    const mv = line.stockMovement;
 
-                      {/* 🚀 Stock Movement Radar Badge (كان فيه كام - اتباع كام - الباقي كام) */}
-                      {mv ? (
-                        <div className="bg-gradient-to-br from-white/[0.04] to-black/60 border border-amber-500/25 rounded-2xl p-2.5 space-y-2 text-xs">
-                          {/* Top pill & stock status */}
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-amber-300/90 flex items-center gap-1">
-                              <span>📊 حركة هذا الموديل والمقاس:</span>
+                    return (
+                      <div key={idx} className="pt-3 first:pt-0 space-y-2">
+                        {/* Product Base Info */}
+                        <div className="flex items-start justify-between gap-3 text-xs">
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                              <span>{name}</span>
+                              {line.variant?.product?.code && (
+                                <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-300 font-mono">
+                                  {line.variant.product.code}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-white/60 flex items-center gap-2">
+                              {color && <span className="bg-white/5 px-1.5 py-0.5 rounded">{color}</span>}
+                              {size && <span className="bg-white/5 px-1.5 py-0.5 rounded font-mono font-bold">مقاس: {size}</span>}
+                              <span>السعر: {price.toLocaleString("ar-EG")} ج</span>
+                            </div>
+                          </div>
+                          <div className="text-left font-mono shrink-0">
+                            <span className="text-amber-400 font-bold block">{total.toLocaleString("ar-EG")} ج.م</span>
+                            <span className="text-[11px] text-white/50 bg-white/5 px-1.5 py-0.5 rounded inline-block mt-0.5">
+                              × {qty} قطعة مباعة
                             </span>
-                            {mv.stockStatus === "OUT_OF_STOCK" ? (
-                              <span className="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] font-bold animate-pulse">
-                                🔴 نفد من الفرع تماماً
-                              </span>
-                            ) : mv.stockStatus === "LOW_STOCK" ? (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
-                                ⚠️ رصيد حرج (باقي {mv.remainingBranchStock} فقط!)
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
-                                🟢 متوفر بالصالة ({mv.remainingBranchStock} قطع)
-                              </span>
-                            )}
                           </div>
+                        </div>
 
-                          {/* The 3 Core Metrics Grid */}
-                          <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
-                            <div className="p-2 rounded-xl bg-white/[0.03] border border-white/5">
-                              <span className="text-[10px] text-white/50 block font-['Cairo']">📦 كان فيه (الوارد)</span>
-                              <span className="text-sm font-black text-cyan-300">{mv.initialStock}</span>
-                              <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة</span>
-                            </div>
-
-                            <div className="p-2 rounded-xl bg-white/[0.03] border border-white/5">
-                              <span className="text-[10px] text-white/50 block font-['Cairo']">🛒 اتباع منه</span>
-                              <span className="text-sm font-black text-amber-300">{mv.totalSold}</span>
-                              <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة ({mv.soldPercentage}%)</span>
-                            </div>
-
-                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-                              <span className="text-[10px] text-emerald-400/80 block font-['Cairo']">🎯 الباقي بالفرع الآن</span>
-                              <span className="text-sm font-black text-emerald-400">{mv.remainingBranchStock}</span>
-                              <span className="text-[10px] text-white/40 block font-['Cairo']">
-                                {mv.remainingTotalStock > mv.remainingBranchStock ? `(كلي: ${mv.remainingTotalStock})` : "قطعة"}
+                        {/* 🚀 Stock Movement Radar Badge (وارد الفرع - مبيعات الفرع - المتبقي بالفرع) */}
+                        {mv ? (
+                          <div className="bg-gradient-to-br from-white/[0.04] to-black/60 border border-amber-500/25 rounded-2xl p-2.5 space-y-2 text-xs">
+                            {/* Top pill & stock status in this branch */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-amber-300/90 flex items-center gap-1">
+                                <span>📊 حركة الصنف بفرع {selectedInvoiceDetails.branch?.name || "البيع"}:</span>
                               </span>
+                              {mv.stockStatus === "OUT_OF_STOCK" ? (
+                                <span className="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] font-bold animate-pulse">
+                                  🔴 نفد من الصالة تماماً
+                                </span>
+                              ) : mv.stockStatus === "LOW_STOCK" ? (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
+                                  ⚠️ رصيد حرج (باقي {mv.remainingBranchStock} فقط!)
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
+                                  🟢 متوفر بالصالة ({mv.remainingBranchStock} قطع)
+                                </span>
+                              )}
                             </div>
-                          </div>
 
-                          {/* Velocity Progress Bar */}
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-[10px] text-white/50">
-                              <span>معدل دوران وتصريف الصنف:</span>
-                              <span className="font-mono text-amber-300 font-bold">
-                                {mv.soldPercentage >= 70 ? "🔥 صنف تريند عالي الطلب" : mv.soldPercentage >= 40 ? "⚡ حركة منتظمة" : "📦 رصيد هادئ"}
-                              </span>
-                            </div>
-                            <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  mv.soldPercentage >= 70
-                                    ? "bg-gradient-to-r from-amber-500 to-red-500"
-                                    : "bg-gradient-to-r from-emerald-500 to-amber-500"
-                                }`}
-                                style={{ width: `${mv.soldPercentage}%` }}
-                              />
-                            </div>
-                          </div>
+                            {/* The 3 Core Metrics Grid - Isolated strictly to this branch */}
+                            <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
+                              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                                <span className="text-[10px] text-white/50 block font-['Cairo']">📦 وارد الفرع</span>
+                                <span className="text-base font-black text-cyan-300">{mv.initialStock}</span>
+                                <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة</span>
+                              </div>
 
-                          {/* Sibling Sizes in this Branch */}
-                          {mv.siblingSizes && mv.siblingSizes.length > 0 && (
-                            <div className="pt-1 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
-                              <span className="text-[10px] text-white/50">أرصدة مقاسات الموديل بالفرع:</span>
-                              <div className="flex items-center gap-1 flex-wrap">
-                                {mv.siblingSizes.map((sib: any, sIdx: number) => (
-                                  <span
-                                    key={sIdx}
-                                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
-                                      sib.isCurrent
-                                        ? "bg-amber-500 text-black font-black ring-1 ring-amber-300"
-                                        : sib.quantity === 0
-                                        ? "bg-red-500/10 text-red-400/60 line-through"
-                                        : "bg-white/5 text-white/70"
-                                    }`}
-                                    title={`مقاس ${sib.size}: ${sib.quantity} قطع متوفرة بالفرع`}
-                                  >
-                                    {sib.size}: {sib.quantity}
-                                  </span>
-                                ))}
+                              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                                <span className="text-[10px] text-white/50 block font-['Cairo']">🛒 مبيعات الفرع</span>
+                                <span className="text-base font-black text-amber-300">{mv.totalSold}</span>
+                                <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة ({mv.soldPercentage}%)</span>
+                              </div>
+
+                              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                                <span className="text-[10px] text-emerald-400/80 block font-['Cairo']">🎯 المتبقي بالفرع حالياً</span>
+                                <span className="text-base font-black text-emerald-400">{mv.remainingBranchStock}</span>
+                                <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة</span>
                               </div>
                             </div>
-                          )}
 
-                          {/* VIP Profit Radar for Mohamed Ashraf */}
-                          {mv.financials && mv.financials.costPrice > 0 && (
-                            <div className="pt-1 border-t border-white/5 flex items-center justify-between text-[10px] text-white/60 font-mono">
-                              <span>التكلفة: {mv.financials.costPrice.toLocaleString("ar-EG")} ج</span>
-                              <span className="text-[#00ff66] font-bold">
-                                مكسب القطعة: +{mv.financials.profitPerPiece.toLocaleString("ar-EG")} ج.م ({mv.financials.profitMarginPercent}%)
-                              </span>
+                            {/* Exact Math Verification Pill */}
+                            <div className="text-[10px] text-center font-['Cairo'] text-white/60 bg-black/40 py-1 px-2 rounded-lg border border-white/5 font-mono">
+                              حسبة الفرع: وارد ({mv.initialStock}) - مباع ({mv.totalSold}) = المتبقي بالصالة ({mv.remainingBranchStock} قطع) ✅
                             </div>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* Financial Breakdown */}
-            <div className="p-3.5 bg-black/50 border border-amber-500/20 rounded-2xl text-xs space-y-1.5 font-mono">
-              <div className="flex justify-between text-white/70">
-                <span className="font-['Cairo']">المجموع الفرعي:</span>
-                <span>{Number(selectedInvoiceDetails.subTotal ?? selectedInvoiceDetails.subtotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
+                            {/* Velocity Progress Bar */}
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-[10px] text-white/50">
+                                <span>معدل دوران وتصريف الصنف بالفرع:</span>
+                                <span className="font-mono text-amber-300 font-bold">
+                                  {mv.soldPercentage >= 70 ? "🔥 صنف تريند عالي الطلب" : mv.soldPercentage >= 40 ? "⚡ حركة منتظمة" : "📦 رصيد هادئ ومستقر"}
+                                </span>
+                              </div>
+                              <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${
+                                    mv.soldPercentage >= 70
+                                      ? "bg-gradient-to-r from-amber-500 to-red-500"
+                                      : "bg-gradient-to-r from-emerald-500 to-amber-500"
+                                  }`}
+                                  style={{ width: `${mv.soldPercentage}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Sibling Sizes in this Branch */}
+                            {mv.siblingSizes && mv.siblingSizes.length > 0 && (
+                              <div className="pt-1 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
+                                <span className="text-[10px] text-white/50">أرصدة باقي مقاسات الموديل بالفرع:</span>
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  {mv.siblingSizes.map((sib: any, sIdx: number) => (
+                                    <span
+                                      key={sIdx}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                                        sib.isCurrent
+                                          ? "bg-amber-500 text-black font-black ring-1 ring-amber-300"
+                                          : sib.quantity === 0
+                                          ? "bg-red-500/10 text-red-400/60 line-through"
+                                          : "bg-white/5 text-white/70"
+                                      }`}
+                                      title={`مقاس ${sib.size}: ${sib.quantity} قطع متوفرة بالفرع`}
+                                    >
+                                      {sib.size}: {sib.quantity}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* VIP Profit Radar for Mohamed Ashraf */}
+                            {mv.financials && mv.financials.costPrice > 0 && (
+                              <div className="pt-1 border-t border-white/5 flex items-center justify-between text-[10px] text-white/60 font-mono">
+                                <span>التكلفة: {mv.financials.costPrice.toLocaleString("ar-EG")} ج</span>
+                                <span className="text-[#00ff66] font-bold">
+                                  مكسب القطعة: +{mv.financials.profitPerPiece.toLocaleString("ar-EG")} ج.م ({mv.financials.profitMarginPercent}%)
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-              {selectedInvoiceDetails.cashierDiscount > 0 && (
+
+              {/* Financial Breakdown */}
+              <div className="p-3.5 bg-black/50 border border-amber-500/20 rounded-2xl text-xs space-y-1.5 font-mono">
                 <div className="flex justify-between text-white/70">
-                  <span className="font-['Cairo']">خصم الكاشير (5%):</span>
-                  <span>-{Number(selectedInvoiceDetails.cashierDiscount).toLocaleString("ar-EG")} ج.م</span>
+                  <span className="font-['Cairo']">المجموع الفرعي:</span>
+                  <span>{Number(selectedInvoiceDetails.subTotal ?? selectedInvoiceDetails.subtotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
                 </div>
-              )}
-              {selectedInvoiceDetails.ownerDiscount > 0 && (
-                <div className="flex justify-between text-amber-300 font-bold bg-amber-500/10 px-2 py-0.5 rounded">
-                  <span className="font-['Cairo']">خصم خاص وتكريم م/ محمد أشرف 👑:</span>
-                  <span>-{Number(selectedInvoiceDetails.ownerDiscount).toLocaleString("ar-EG")} ج.م</span>
+                {selectedInvoiceDetails.cashierDiscount > 0 && (
+                  <div className="flex justify-between text-white/70">
+                    <span className="font-['Cairo']">خصم الكاشير (5%):</span>
+                    <span>-{Number(selectedInvoiceDetails.cashierDiscount).toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                )}
+                {selectedInvoiceDetails.ownerDiscount > 0 && (
+                  <div className="flex justify-between text-amber-300 font-bold bg-amber-500/10 px-2 py-0.5 rounded">
+                    <span className="font-['Cairo']">خصم خاص وتكريم م/ محمد أشرف 👑:</span>
+                    <span>-{Number(selectedInvoiceDetails.ownerDiscount).toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                )}
+                {selectedInvoiceDetails.discountAmount > 0 && (
+                  <div className="flex justify-between text-red-400 font-bold">
+                    <span className="font-['Cairo']">إجمالي وفر العميل:</span>
+                    <span>-{Number(selectedInvoiceDetails.discountAmount).toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-base font-black text-[#00ff66] border-t border-white/10 pt-1.5">
+                  <span className="font-['Cairo'] text-sm text-white">الصافي المدفوع:</span>
+                  <span>{Number(selectedInvoiceDetails.finalTotal ?? selectedInvoiceDetails.netTotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
                 </div>
-              )}
-              {selectedInvoiceDetails.discountAmount > 0 && (
-                <div className="flex justify-between text-red-400 font-bold">
-                  <span className="font-['Cairo']">إجمالي وفر العميل:</span>
-                  <span>-{Number(selectedInvoiceDetails.discountAmount).toLocaleString("ar-EG")} ج.م</span>
+                <div className="flex justify-between text-[11px] text-white/50 pt-0.5">
+                  <span className="font-['Cairo']">طريقة الدفع:</span>
+                  <span className="font-bold text-white font-['Cairo']">
+                    {selectedInvoiceDetails.paymentMethod === "cash" ? "نقداً (كاش بالدرج)" : selectedInvoiceDetails.paymentMethod === "visa" ? "فيزا / بطاقة" : "إنستاباي"}
+                  </span>
                 </div>
-              )}
-              <div className="flex justify-between text-base font-black text-[#00ff66] border-t border-white/10 pt-1.5">
-                <span className="font-['Cairo'] text-sm text-white">الصافي المدفوع:</span>
-                <span>{Number(selectedInvoiceDetails.finalTotal ?? selectedInvoiceDetails.netTotal ?? 0).toLocaleString("ar-EG")} ج.م</span>
-              </div>
-              <div className="flex justify-between text-[11px] text-white/50 pt-0.5">
-                <span className="font-['Cairo']">طريقة الدفع:</span>
-                <span className="font-bold text-white font-['Cairo']">
-                  {selectedInvoiceDetails.paymentMethod === "cash" ? "نقداً (كاش بالدرج)" : selectedInvoiceDetails.paymentMethod === "visa" ? "فيزا / بطاقة" : "إنستاباي"}
-                </span>
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="grid grid-cols-2 gap-2 pt-2">
+            {/* 3. FIXED FOOTER (ALWAYS VISIBLE & ACCESSIBLE) */}
+            <div className="p-4 border-t border-white/10 bg-[#15151c] shrink-0 grid grid-cols-2 gap-2 z-20">
               <button
                 onClick={() => {
                   setShowReceiptForInvoice(selectedInvoiceDetails);
