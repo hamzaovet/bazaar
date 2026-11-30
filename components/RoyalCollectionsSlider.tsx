@@ -2,29 +2,21 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
-  Sparkles,
   ChevronLeft,
   ChevronRight,
-  Flame,
-  ArrowRight,
   MessageCircle,
-  ShieldCheck,
-  CheckCircle2,
+  Sparkles,
+  ShoppingBag,
 } from "lucide-react";
-import { ROYAL_COLLECTIONS, RoyalCollectionItem } from "@/lib/royalCollectionsData";
+import { ROYAL_COLLECTIONS } from "@/lib/royalCollectionsData";
 
-interface RoyalCollectionsSliderProps {
-  onSelectCollection?: (item: RoyalCollectionItem) => void;
-}
-
-export default function RoyalCollectionsSlider({
-  onSelectCollection,
-}: RoyalCollectionsSliderProps) {
+export default function RoyalCollectionsSlider() {
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const touchStartX = useRef<number>(0);
 
   const current = ROYAL_COLLECTIONS[currentIndex];
   const total = ROYAL_COLLECTIONS.length;
@@ -47,13 +39,13 @@ export default function RoyalCollectionsSlider({
   // 8-second auto advance with smooth progress bar
   useEffect(() => {
     if (isPaused) {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current) clearTimeout(timerRef.current);
       if (progressTimerRef.current) clearInterval(progressTimerRef.current);
       return;
     }
 
     setProgress(0);
-    const stepMs = 80;
+    const stepMs = 50;
     const totalMs = 8000;
     let elapsed = 0;
 
@@ -72,179 +64,158 @@ export default function RoyalCollectionsSlider({
     };
   }, [currentIndex, isPaused]);
 
+  // Touch Swipe Handlers for Mobile
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    setIsPaused(true);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const touchEndX = e.changedTouches[0].clientX;
+    const diff = touchStartX.current - touchEndX;
+    if (diff > 45) {
+      handleNext(); // swipe left -> next in RTL
+    } else if (diff < -45) {
+      handlePrev(); // swipe right -> prev in RTL
+    }
+    setIsPaused(false);
+  };
+
   const whatsappMessage = encodeURIComponent(
-    `مرحباً بازار كاجوال وير، أود طلب كود الطقم الملكي: (${current.code} - ${current.nameAr}) مع الاستفادة من خصم الكومبو الشتوي.`
+    `مرحباً بازار كاجوال وير، أود طلب كود الطقم الملكي: (${current.code} - ${current.nameAr}) كامل بالخصم.`
   );
 
   return (
     <div
-      className="relative rounded-3xl overflow-hidden border border-[#ffb703]/40 hover:border-[#ffb703]/80 group transition-all duration-500 shadow-2xl bg-black/80"
+      className="relative rounded-3xl overflow-hidden border border-[#ffb703]/40 hover:border-[#ffb703]/70 transition-all duration-500 shadow-2xl bg-[#08080c] select-none group"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      onTouchStart={() => setIsPaused(true)}
-      onTouchEnd={() => setIsPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
     >
-      {/* Background Image Carousel with Crossfade */}
-      <div className="relative min-h-[460px] md:min-h-[500px] w-full overflow-hidden">
-        {ROYAL_COLLECTIONS.map((item, idx) => (
-          <div
-            key={item.id}
-            className={`absolute inset-0 bg-cover bg-center md:bg-[center_top] transition-opacity duration-1000 ease-in-out ${
-              idx === currentIndex ? "opacity-100 scale-100 z-0" : "opacity-0 scale-105 -z-10"
-            }`}
-            style={{
-              backgroundImage: `url('${item.image}')`,
-            }}
-          />
-        ))}
+      {/* 8-Second Animated Progress Bar at Top */}
+      <div className="absolute top-0 left-0 right-0 h-1 bg-white/10 z-40 overflow-hidden">
+        <div
+          className="h-full bg-gradient-to-r from-[#ffb703] via-[#00ff66] to-[#ffb703] transition-all duration-75 ease-linear"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
 
-        {/* Gradient Overlays for High Contrast Text Readability */}
-        <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-black via-black/85 md:via-black/75 to-transparent z-10" />
-        <div className="absolute inset-0 bg-black/25 z-10" />
+      {/* Main Visual Stage */}
+      <div className="relative min-h-[560px] md:min-h-[680px] w-full flex items-center justify-center p-3 md:p-6 overflow-hidden">
+        {/* Ambient Backlight Glow (matching current outfit's dominant colors) */}
+        <div
+          className="absolute inset-0 bg-cover bg-center scale-125 blur-3xl opacity-25 transition-all duration-1000 ease-in-out pointer-events-none"
+          style={{ backgroundImage: `url('${current.image}')` }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/80 pointer-events-none" />
 
-        {/* Content Container */}
-        <div className="relative z-20 h-full p-5 md:p-8 flex flex-col justify-between text-right">
-          {/* Top Bar: Badges & Controls */}
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] md:text-xs font-black bg-[#ffb703] text-black px-3.5 py-1.5 rounded-full shadow-lg shadow-[#ffb703]/20">
-                <Sparkles size={13} className="animate-spin text-black" style={{ animationDuration: "8s" }} />
-                <span>طقم شتوي متكامل {current.code}</span>
-              </span>
+        {/* Floating Minimalist Top Header (Non-Intrusive, Glassmorphic) */}
+        <div className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
+          {/* Badge & Title Pill */}
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black bg-[#ffb703] text-black px-3.5 py-1.5 rounded-full shadow-lg shadow-[#ffb703]/20">
+              <Sparkles size={13} className="text-black" />
+              <span>{current.code}</span>
+            </span>
 
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold bg-white/10 text-[#00ff66] border border-[#00ff66]/30 px-3 py-1 rounded-full backdrop-blur-md">
-                <Flame size={12} />
-                <span>{current.vibe}</span>
-              </span>
-
-              {current.comboDiscount && (
-                <span className="inline-flex items-center gap-1 text-[10px] md:text-[11px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-full">
-                  {current.comboDiscount}
-                </span>
-              )}
-            </div>
-
-            {/* Pagination Counter */}
-            <div className="text-xs font-black text-white/80 bg-black/60 border border-white/10 px-3 py-1 rounded-xl backdrop-blur-md">
-              <span className="text-[#ffb703]">{String(currentIndex + 1).padStart(2, "0")}</span>
-              <span className="text-white/40"> / </span>
-              <span>{String(total).padStart(2, "0")}</span>
-            </div>
-          </div>
-
-          {/* Center Details: Outfit Name & 3 Pieces Breakdown */}
-          <div className="max-w-xl my-auto">
-            <h3 className="text-xl md:text-3xl font-black text-white leading-tight drop-shadow-md">
+            <span className="hidden sm:inline-block text-xs font-bold text-white/90 bg-black/60 border border-white/15 px-3 py-1.5 rounded-full backdrop-blur-md">
               {current.nameAr}
-            </h3>
-
-            {/* 3 Pieces Breakdown Cards */}
-            <div className="mt-4 space-y-2 bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-3 md:p-4 shadow-inner">
-              <div className="text-[11px] font-black text-[#ffb703] flex items-center gap-1.5 mb-2">
-                <CheckCircle2 size={13} className="text-[#00ff66]" />
-                <span>محتويات الطقم المتناسق (تنسيق إيطالي متكامل):</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                {/* 1. Jacket */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 hover:border-[#ffb703]/50 transition-colors">
-                  <div className="text-[10px] font-bold text-white/50 mb-0.5">🧥 الجاكيت الشتوي:</div>
-                  <div className="text-white font-medium line-clamp-2 text-[11px]">
-                    {current.jacket.name}
-                  </div>
-                </div>
-
-                {/* 2. Top */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 hover:border-[#ffb703]/50 transition-colors">
-                  <div className="text-[10px] font-bold text-white/50 mb-0.5">🧶 التوب الداخلي:</div>
-                  <div className="text-white font-medium line-clamp-2 text-[11px]">
-                    {current.top.name}
-                  </div>
-                </div>
-
-                {/* 3. Pants */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 hover:border-[#ffb703]/50 transition-colors">
-                  <div className="text-[10px] font-bold text-white/50 mb-0.5">👖 البنطلون:</div>
-                  <div className="text-white font-medium line-clamp-2 text-[11px]">
-                    {current.pants.name}
-                  </div>
-                </div>
-              </div>
-            </div>
+            </span>
           </div>
 
-          {/* Bottom Actions & Slider Navigation */}
-          <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10">
-            {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={`https://wa.me/201099999999?text=${whatsappMessage}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-[#00ff66] hover:bg-emerald-400 text-black font-black text-xs md:text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-[#00ff66]/20 active:scale-95 transition-all"
-              >
-                <MessageCircle size={16} />
-                <span>طلب الطقم كامل واتساب 💬</span>
-              </a>
-
-              <a
-                href="#collection"
-                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-bold text-xs md:text-sm px-4 py-2.5 rounded-xl border border-white/15 backdrop-blur-md transition-all"
-              >
-                <span>تصفح القطع بالمتجر</span>
-                <ArrowRight size={14} className="rotate-180" />
-              </a>
-            </div>
-
-            {/* Prev / Next Arrows */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  handlePrev();
-                }}
-                className="w-10 h-10 rounded-xl bg-black/60 hover:bg-[#ffb703] text-white hover:text-black border border-white/20 hover:border-[#ffb703] flex items-center justify-center transition-all shadow-md active:scale-90"
-                aria-label="الطقم السابق"
-                title="الطقم السابق"
-              >
-                <ChevronRight size={18} />
-              </button>
-
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNext();
-                }}
-                className="w-10 h-10 rounded-xl bg-black/60 hover:bg-[#ffb703] text-white hover:text-black border border-white/20 hover:border-[#ffb703] flex items-center justify-center transition-all shadow-md active:scale-90"
-                aria-label="الطقم التالي"
-                title="الطقم التالي"
-              >
-                <ChevronLeft size={18} />
-              </button>
-            </div>
+          {/* Counter Badge */}
+          <div className="text-xs font-black text-white/90 bg-black/70 border border-white/20 px-3 py-1 rounded-full backdrop-blur-md pointer-events-auto">
+            <span className="text-[#ffb703] font-mono text-sm">{String(currentIndex + 1).padStart(2, "0")}</span>
+            <span className="text-white/40"> / </span>
+            <span className="font-mono">{String(total).padStart(2, "0")}</span>
           </div>
         </div>
 
-        {/* 8-Second Animated Progress Bar at Top */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-white/10 z-30 overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-[#ffb703] to-[#00ff66] transition-all duration-100 ease-linear"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-
-        {/* 15 Bullets Navigation at Bottom */}
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 hidden md:flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
-          {ROYAL_COLLECTIONS.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => handleSelect(idx)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                idx === currentIndex ? "w-6 bg-[#ffb703]" : "w-1.5 bg-white/30 hover:bg-white/60"
-              }`}
-              title={`طقم ${idx + 1}`}
+        {/* THE OUTFIT IMAGE: PURE 100% UNCOMPROMISED VISIBILITY */}
+        <div className="relative z-20 flex items-center justify-center w-full h-full my-auto py-8">
+          <div className="relative group/img transition-transform duration-500 hover:scale-[1.01]">
+            <img
+              src={current.image}
+              alt={current.nameAr}
+              className="max-h-[500px] md:max-h-[600px] w-auto max-w-full object-contain rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] border border-white/10 group-hover/img:border-[#ffb703]/50 transition-all duration-300"
             />
-          ))}
+
+            {/* Subtle Gold Plaque Indicator Callout */}
+            <div className="absolute bottom-3 right-3 bg-black/70 border border-[#ffb703]/40 rounded-lg px-2 py-0.5 text-[10px] font-black text-[#ffb703] backdrop-blur-md pointer-events-none opacity-0 group-hover/img:opacity-100 transition-opacity">
+              ختم بازار الذهبي الأصلي ★
+            </div>
+          </div>
+        </div>
+
+        {/* Large Floating Navigation Arrows (Side Controls) */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePrev();
+          }}
+          className="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 z-30 w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-black/70 hover:bg-[#ffb703] text-white hover:text-black border border-white/20 hover:border-[#ffb703] flex items-center justify-center transition-all duration-200 shadow-2xl active:scale-90 backdrop-blur-md"
+          aria-label="الطقم السابق"
+          title="الطقم السابق"
+        >
+          <ChevronRight size={26} />
+        </button>
+
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            handleNext();
+          }}
+          className="absolute left-3 md:left-6 top-1/2 -translate-y-1/2 z-30 w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-black/70 hover:bg-[#ffb703] text-white hover:text-black border border-white/20 hover:border-[#ffb703] flex items-center justify-center transition-all duration-200 shadow-2xl active:scale-90 backdrop-blur-md"
+          aria-label="الطقم التالي"
+          title="الطقم التالي"
+        >
+          <ChevronLeft size={26} />
+        </button>
+
+        {/* Floating Minimal Bottom Actions (Sleek Glassmorphic Bar) */}
+        <div className="absolute bottom-4 left-4 right-4 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          {/* Mobile Title display (if hidden on top) */}
+          <div className="sm:hidden text-[11px] font-black text-white/95 bg-black/80 px-3 py-1 rounded-full border border-white/10 backdrop-blur-md line-clamp-1 pointer-events-auto">
+            {current.nameAr}
+          </div>
+
+          {/* Action CTAs */}
+          <div className="flex items-center gap-2 pointer-events-auto mr-auto sm:mr-0">
+            <a
+              href={`https://wa.me/201099999999?text=${whatsappMessage}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 bg-[#00ff66] hover:bg-emerald-400 text-black font-black text-xs md:text-sm px-4 md:px-5 py-2 md:py-2.5 rounded-xl shadow-lg shadow-[#00ff66]/30 active:scale-95 transition-all"
+            >
+              <MessageCircle size={16} />
+              <span>طلب الطقم كامل واتساب 💬</span>
+            </a>
+
+            <a
+              href="#collection"
+              className="inline-flex items-center gap-1.5 bg-black/60 hover:bg-black/90 text-white font-bold text-xs md:text-sm px-3.5 md:px-4 py-2 md:py-2.5 rounded-xl border border-white/20 backdrop-blur-md transition-all hover:border-[#ffb703]"
+            >
+              <ShoppingBag size={14} className="text-[#ffb703]" />
+              <span className="hidden sm:inline">تصفح القطع</span>
+            </a>
+          </div>
+
+          {/* 15 Bullets Indicator for Direct Switching */}
+          <div className="hidden md:flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 pointer-events-auto">
+            {ROYAL_COLLECTIONS.map((_, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleSelect(idx)}
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  idx === currentIndex
+                    ? "w-7 bg-[#ffb703] shadow-md shadow-[#ffb703]/50"
+                    : "w-2 bg-white/30 hover:bg-white/70"
+                }`}
+                title={`كوليكشن ${idx + 1}`}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>
