@@ -35,6 +35,7 @@ import {
   Share2,
   Eye,
   RotateCcw,
+  Package,
 } from "lucide-react";
 import { useToast } from "@/components/Toast";
 import Link from "next/link";
@@ -101,6 +102,26 @@ export default function MohamedAshrafExecutivePage() {
   const [loadingInvoice, setLoadingInvoice] = useState<boolean>(false);
   const [showReceiptForInvoice, setShowReceiptForInvoice] = useState<any | null>(null);
 
+  // Open full invoice details modal with live stock movement radar
+  const openInvoiceByNumber = async (invNumber: string) => {
+    if (!invNumber) return;
+    try {
+      setLoadingInvoice(true);
+      const res = await fetch(`/api/invoices?invoiceNumber=${encodeURIComponent(invNumber)}`);
+      const data = await res.json();
+      if (data.invoice) {
+        setSelectedInvoiceDetails(data.invoice);
+      } else {
+        showToast(`لم يتم العثور على الفاتورة #${invNumber} في السجل`, "error");
+      }
+    } catch (e) {
+      console.error(e);
+      showToast("خطأ أثناء استدعاء الفاتورة", "error");
+    } finally {
+      setLoadingInvoice(false);
+    }
+  };
+
   // Handle clicking an alert to open the full invoice
   const handleAlertClick = async (alert: any) => {
     let invNumber = "";
@@ -109,7 +130,11 @@ export default function MohamedAshrafExecutivePage() {
     if (alert.data) {
       try {
         alertData = typeof alert.data === "string" ? JSON.parse(alert.data) : alert.data;
-        invNumber = alertData?.invoiceNumber || alertData?.invoiceId || "";
+        invNumber =
+          alertData?.invoiceNumber ||
+          alertData?.originalInvoiceNumber ||
+          alertData?.invoiceId ||
+          "";
       } catch (e) {}
     }
 
@@ -118,31 +143,28 @@ export default function MohamedAshrafExecutivePage() {
       if (match) invNumber = match[1];
     }
 
-    if (!invNumber) {
+    if (invNumber) {
+      await openInvoiceByNumber(invNumber);
       return;
     }
 
-    try {
-      setLoadingInvoice(true);
-      const res = await fetch(`/api/invoices?invoiceNumber=${invNumber}`);
-      const data = await res.json();
-      if (data.invoice) {
-        setSelectedInvoiceDetails(data.invoice);
-      } else if (alertData && (alertData.finalTotal || alertData.items)) {
-        setSelectedInvoiceDetails({
-          invoiceNumber: invNumber,
-          finalTotal: alertData.finalTotal,
-          subTotal: alertData.subtotal,
-          cashierDiscount: alertData.cashierDiscount,
-          ownerDiscount: alertData.ownerDiscount,
-          discountAmount: alertData.totalDiscount,
-          paymentMethod: alertData.paymentMethod,
-          createdAt: alert.createdAt,
-          branch: { name: alertData.branchName },
-          cashierUser: { name: alertData.cashierName },
-          customerName: alertData.customerName,
-          customerPhone: alertData.customerPhone,
-          lines: alertData.items?.map((it: any) => ({
+    // Fallback if invoice was purged or from offline alert payload
+    if (alertData && (alertData.finalTotal || alertData.items || alertData.refundAmount)) {
+      setSelectedInvoiceDetails({
+        invoiceNumber: invNumber || alertData.returnNumber || "إشعار كاشير",
+        finalTotal: alertData.finalTotal || alertData.refundAmount,
+        subTotal: alertData.subtotal || alertData.refundAmount,
+        cashierDiscount: alertData.cashierDiscount,
+        ownerDiscount: alertData.ownerDiscount,
+        discountAmount: alertData.totalDiscount,
+        paymentMethod: alertData.paymentMethod || alertData.settlementType,
+        createdAt: alert.createdAt,
+        branch: { name: alertData.branchName },
+        cashierUser: { name: alertData.cashierName },
+        customerName: alertData.customerName,
+        customerPhone: alertData.customerPhone,
+        lines:
+          alertData.items?.map((it: any) => ({
             productName: it.name,
             color: it.color,
             size: it.size,
@@ -150,15 +172,7 @@ export default function MohamedAshrafExecutivePage() {
             unitPrice: it.unitPrice,
             total: it.total,
           })) || [],
-        });
-      } else {
-        showToast("لم يتم العثور على الفاتورة في السجل", "error");
-      }
-    } catch (e) {
-      console.error(e);
-      showToast("خطأ أثناء تحميل تفاصيل الفاتورة", "error");
-    } finally {
-      setLoadingInvoice(false);
+      });
     }
   };
 
@@ -1221,8 +1235,18 @@ export default function MohamedAshrafExecutivePage() {
                     </tr>
                   ) : (
                     stats.invoicesWithDiscounts.map((inv: any) => (
-                      <tr key={inv.id} className="hover:bg-white/[0.02]">
-                        <td className="p-3 font-bold text-white font-sans">{inv.invoiceNumber}</td>
+                      <tr
+                        key={inv.id}
+                        onClick={() => openInvoiceByNumber(inv.invoiceNumber)}
+                        className="hover:bg-amber-500/10 cursor-pointer transition-colors group"
+                        title="اضغط لمعاينة الفاتورة وحركة المخزون اللحظية للصنف"
+                      >
+                        <td className="p-3 font-bold text-amber-400 font-sans group-hover:underline">
+                          <span className="flex items-center gap-1.5">
+                            <Eye size={13} className="text-amber-400/80 group-hover:text-amber-300" />
+                            <span>{inv.invoiceNumber}</span>
+                          </span>
+                        </td>
                         <td className="p-3 text-white/50 font-sans">
                           {new Date(inv.createdAt).toLocaleString("ar-EG")}
                         </td>
@@ -1237,7 +1261,12 @@ export default function MohamedAshrafExecutivePage() {
                           {inv.ownerDiscount ? `${inv.ownerDiscount} ج` : "-"}
                         </td>
                         <td className="p-3 text-white font-bold">{inv.finalTotal} ج</td>
-                        <td className="p-3 text-white/50 font-sans">{inv.discountNotes || "-"}</td>
+                        <td className="p-3 text-white/50 font-sans flex items-center justify-between">
+                          <span>{inv.discountNotes || "-"}</span>
+                          <span className="text-[10px] text-amber-400/80 bg-amber-500/10 px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                            معاينة 👁️
+                          </span>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -1632,7 +1661,16 @@ export default function MohamedAshrafExecutivePage() {
                 </div>
               ) : (
                 stats.alerts.map((alert: any) => {
-                  const hasInvoice = alert.message?.includes("#BAZ-") || alert.title?.includes("#BAZ-") || alert.data?.includes("BAZ-") || alert.type?.includes("SALE") || alert.type?.includes("DISCOUNT");
+                  const hasInvoice =
+                    alert.message?.includes("#BAZ-") ||
+                    alert.title?.includes("#BAZ-") ||
+                    alert.data?.includes("BAZ-") ||
+                    alert.type?.includes("SALE") ||
+                    alert.type?.includes("DISCOUNT") ||
+                    alert.type?.includes("RETURN") ||
+                    alert.type?.includes("EXCHANGE") ||
+                    alert.data?.includes("originalInvoiceNumber") ||
+                    alert.data?.includes("returnNumber");
                   return (
                     <div
                       key={alert.id}
@@ -1672,13 +1710,13 @@ export default function MohamedAshrafExecutivePage() {
                       <p className="text-xs text-white/80 leading-relaxed pr-6 whitespace-pre-line font-['Cairo']">{alert.message}</p>
 
                       {hasInvoice && (
-                        <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-amber-400/90 font-bold group-hover:text-amber-300">
+                        <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-amber-400 font-bold group-hover:text-amber-300">
                           <span className="flex items-center gap-1.5">
                             <Eye size={13} />
-                            <span>اضغط هنا لعرض تفاصيل الفاتورة كاملة والقطع المباعة 👈</span>
+                            <span>عرض الفاتورة وحركة المخزون اللحظية للصنف (الوارد والمباع والمتبقي) 🚀</span>
                           </span>
-                          <span className="text-[11px] font-mono text-white/40">
-                            {loadingInvoice ? "جاري الفتح..." : "عرض الفاتورة 👁️"}
+                          <span className="text-[11px] font-mono text-white/50 bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
+                            {loadingInvoice ? "جاري الفتح..." : "معاينة شاملة 👁️"}
                           </span>
                         </div>
                       )}
@@ -1776,7 +1814,7 @@ export default function MohamedAshrafExecutivePage() {
       {/* ── Executive Invoice Inspection Modal for Mohamed Ashraf ── */}
       {selectedInvoiceDetails && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto">
-          <div className="bg-[#121218] border border-amber-500/40 rounded-3xl p-6 w-full max-w-lg shadow-2xl text-white space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-[#121218] border border-amber-500/40 rounded-3xl p-6 w-full max-w-xl md:max-w-2xl shadow-2xl text-white space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-3">
@@ -1801,7 +1839,7 @@ export default function MohamedAshrafExecutivePage() {
               </div>
               <button
                 onClick={() => setSelectedInvoiceDetails(null)}
-                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/70 flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-white/70 flex items-center justify-center hover:scale-105 transition-all"
               >
                 ✕
               </button>
@@ -1844,10 +1882,19 @@ export default function MohamedAshrafExecutivePage() {
               )}
             </div>
 
-            {/* Items Table */}
+            {/* Items Table with Live Movement Radar */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-amber-400">محتويات الفاتورة والقطع المباعة:</h4>
-              <div className="bg-black/50 border border-white/10 rounded-2xl p-3 max-h-52 overflow-y-auto space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                  <Package size={14} />
+                  <span>محتويات الفاتورة وحركة المخزون اللحظية ({selectedInvoiceDetails.lines?.length || 0} أصناف):</span>
+                </h4>
+                <span className="text-[10px] text-white/50 bg-white/5 px-2 py-0.5 rounded-full border border-white/10">
+                  تتبع مباشر لحظة بلحظة ⚡
+                </span>
+              </div>
+
+              <div className="bg-black/50 border border-white/10 rounded-2xl p-3 max-h-[26rem] overflow-y-auto space-y-3.5 divide-y divide-white/5">
                 {selectedInvoiceDetails.lines?.map((line: any, idx: number) => {
                   const name = line.variant?.product?.nameAr || line.productName || line.name || "قطعة كاجوال";
                   const size = line.variant?.size || line.size || "";
@@ -1855,18 +1902,136 @@ export default function MohamedAshrafExecutivePage() {
                   const qty = line.quantity || 1;
                   const price = line.unitPrice || 0;
                   const total = line.total ?? (qty * price);
+                  const mv = line.stockMovement;
+
                   return (
-                    <div key={idx} className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-b-0">
-                      <div>
-                        <div className="font-bold text-white">{name}</div>
-                        <div className="text-[10px] text-white/50">
-                          {color ? `${color} • ` : ""}{size ? `مقاس ${size} • ` : ""}السعر: {price.toLocaleString("ar-EG")} ج
+                    <div key={idx} className="pt-3 first:pt-0 space-y-2">
+                      {/* Product Base Info */}
+                      <div className="flex items-start justify-between gap-3 text-xs">
+                        <div className="space-y-0.5">
+                          <div className="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                            <span>{name}</span>
+                            {line.variant?.product?.code && (
+                              <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-300 font-mono">
+                                {line.variant.product.code}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-white/60 flex items-center gap-2">
+                            {color && <span className="bg-white/5 px-1.5 py-0.5 rounded">{color}</span>}
+                            {size && <span className="bg-white/5 px-1.5 py-0.5 rounded font-mono font-bold">مقاس: {size}</span>}
+                            <span>السعر: {price.toLocaleString("ar-EG")} ج</span>
+                          </div>
+                        </div>
+                        <div className="text-left font-mono shrink-0">
+                          <span className="text-amber-400 font-bold block">{total.toLocaleString("ar-EG")} ج.م</span>
+                          <span className="text-[11px] text-white/50 bg-white/5 px-1.5 py-0.5 rounded inline-block mt-0.5">
+                            × {qty} قطعة مباعة
+                          </span>
                         </div>
                       </div>
-                      <div className="text-left font-mono">
-                        <span className="text-amber-400 font-bold">{total.toLocaleString("ar-EG")} ج.م</span>
-                        <div className="text-[10px] text-white/40">× {qty} قطعة</div>
-                      </div>
+
+                      {/* 🚀 Stock Movement Radar Badge (كان فيه كام - اتباع كام - الباقي كام) */}
+                      {mv ? (
+                        <div className="bg-gradient-to-br from-white/[0.04] to-black/60 border border-amber-500/25 rounded-2xl p-2.5 space-y-2 text-xs">
+                          {/* Top pill & stock status */}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-amber-300/90 flex items-center gap-1">
+                              <span>📊 حركة هذا الموديل والمقاس:</span>
+                            </span>
+                            {mv.stockStatus === "OUT_OF_STOCK" ? (
+                              <span className="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] font-bold animate-pulse">
+                                🔴 نفد من الفرع تماماً
+                              </span>
+                            ) : mv.stockStatus === "LOW_STOCK" ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
+                                ⚠️ رصيد حرج (باقي {mv.remainingBranchStock} فقط!)
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
+                                🟢 متوفر بالصالة ({mv.remainingBranchStock} قطع)
+                              </span>
+                            )}
+                          </div>
+
+                          {/* The 3 Core Metrics Grid */}
+                          <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
+                            <div className="p-2 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-[10px] text-white/50 block font-['Cairo']">📦 كان فيه (الوارد)</span>
+                              <span className="text-sm font-black text-cyan-300">{mv.initialStock}</span>
+                              <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة</span>
+                            </div>
+
+                            <div className="p-2 rounded-xl bg-white/[0.03] border border-white/5">
+                              <span className="text-[10px] text-white/50 block font-['Cairo']">🛒 اتباع منه</span>
+                              <span className="text-sm font-black text-amber-300">{mv.totalSold}</span>
+                              <span className="text-[10px] text-white/40 block font-['Cairo']">قطعة ({mv.soldPercentage}%)</span>
+                            </div>
+
+                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                              <span className="text-[10px] text-emerald-400/80 block font-['Cairo']">🎯 الباقي بالفرع الآن</span>
+                              <span className="text-sm font-black text-emerald-400">{mv.remainingBranchStock}</span>
+                              <span className="text-[10px] text-white/40 block font-['Cairo']">
+                                {mv.remainingTotalStock > mv.remainingBranchStock ? `(كلي: ${mv.remainingTotalStock})` : "قطعة"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Velocity Progress Bar */}
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-[10px] text-white/50">
+                              <span>معدل دوران وتصريف الصنف:</span>
+                              <span className="font-mono text-amber-300 font-bold">
+                                {mv.soldPercentage >= 70 ? "🔥 صنف تريند عالي الطلب" : mv.soldPercentage >= 40 ? "⚡ حركة منتظمة" : "📦 رصيد هادئ"}
+                              </span>
+                            </div>
+                            <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                  mv.soldPercentage >= 70
+                                    ? "bg-gradient-to-r from-amber-500 to-red-500"
+                                    : "bg-gradient-to-r from-emerald-500 to-amber-500"
+                                }`}
+                                style={{ width: `${mv.soldPercentage}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Sibling Sizes in this Branch */}
+                          {mv.siblingSizes && mv.siblingSizes.length > 0 && (
+                            <div className="pt-1 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[10px] text-white/50">أرصدة مقاسات الموديل بالفرع:</span>
+                              <div className="flex items-center gap-1 flex-wrap">
+                                {mv.siblingSizes.map((sib: any, sIdx: number) => (
+                                  <span
+                                    key={sIdx}
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                                      sib.isCurrent
+                                        ? "bg-amber-500 text-black font-black ring-1 ring-amber-300"
+                                        : sib.quantity === 0
+                                        ? "bg-red-500/10 text-red-400/60 line-through"
+                                        : "bg-white/5 text-white/70"
+                                    }`}
+                                    title={`مقاس ${sib.size}: ${sib.quantity} قطع متوفرة بالفرع`}
+                                  >
+                                    {sib.size}: {sib.quantity}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* VIP Profit Radar for Mohamed Ashraf */}
+                          {mv.financials && mv.financials.costPrice > 0 && (
+                            <div className="pt-1 border-t border-white/5 flex items-center justify-between text-[10px] text-white/60 font-mono">
+                              <span>التكلفة: {mv.financials.costPrice.toLocaleString("ar-EG")} ج</span>
+                              <span className="text-[#00ff66] font-bold">
+                                مكسب القطعة: +{mv.financials.profitPerPiece.toLocaleString("ar-EG")} ج.م ({mv.financials.profitMarginPercent}%)
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
